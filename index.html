@@ -341,7 +341,7 @@
     const RADAR_URL = 'https://weather.tmd.go.th/pic_bmankLoop.gif';
     const PROXY_LIST = [
       (url) => url + '?t=' + Date.now(),
-      (url) => `https://api.codetabs.com/v1/proxy?quest=${encodeURIComponent(url)}`,
+      (url) => `https://api.codetabs.com/v1/proxy?quest=${encodeURIComponent(`${url}?t=${Date.now()}`)}`,
       (url) => `https://api.allorigins.win/raw?url=${encodeURIComponent(url)}&t=${Date.now()}`
     ];
 
@@ -635,6 +635,10 @@
         const y = numVal('calY');
         if (x === null || y === null) {
           showAlert('กรุณากรอกค่า X และ Y ให้ครบ');
+          return;
+        }
+        if (x < 0 || x > state.imgWidth || y < 0 || y > state.imgHeight) {
+          showAlert(`ค่าพิกัด Pixel อยู่นอกขอบเขตภาพ (กรุณาระบุ X: 0–${state.imgWidth}, Y: 0–${state.imgHeight})`);
           return;
         }
         pos = { x, y };

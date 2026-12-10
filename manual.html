@@ -474,6 +474,16 @@
 
       <div class="divider"></div>
 
+      <!-- Manual Calibration -->
+      <div class="card" style="margin-bottom: 20px;">
+        <div class="card-title" style="font-size: 13px;">⌨️ ป้อนพิกัด (Pixel) <span class="badge">Calibrate</span></div>
+        <div style="display: flex; gap: 8px;">
+          <input type="number" id="calX" placeholder="X" style="width: 100%; padding: 10px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface2); color: var(--text);">
+          <input type="number" id="calY" placeholder="Y" style="width: 100%; padding: 10px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface2); color: var(--text);">
+          <button class="btn btn-primary" onclick="applyManualCalibration()" style="width: auto; padding: 0 16px;">ย้าย</button>
+        </div>
+      </div>
+
       <div id="stepInstruction" class="instruction" style="margin-bottom:0">
         👆 <strong>ขั้นตอน 2:</strong> แตะบนภาพเรดาร์ที่ตำแหน่งบ้าน / ที่ทำงาน / จุดที่คุณต้องการตรวจ
       </div>
@@ -497,6 +507,7 @@
         </button>
         <button class="btn btn-secondary" onclick="resetRainPoints()">🔄 เริ่มใหม่</button>
       </div>
+      <button class="btn btn-secondary" onclick="reloadRadarImage()">🔄 โหลดภาพเรดาร์ใหม่</button>
     </div>
 
   </div>
@@ -543,6 +554,7 @@
     </div>
 
     <button class="btn btn-secondary" onclick="restartAll()">🔄 ประเมินใหม่</button>
+    <button class="btn btn-secondary" onclick="reloadRadarImage()">🔄 โหลดภาพเรดาร์ใหม่</button>
   </div>
 
 </div><!-- /content -->
@@ -578,10 +590,11 @@ let currentSourceIndex = 0;
 
 // สร้างรายการ Proxy สำหรับปลดล็อก CORS
 function getProxyUrls(targetUrl) {
-  const encoded = encodeURIComponent(targetUrl);
   const t = Date.now();
+  const encoded = encodeURIComponent(targetUrl);
+  const encodedWithBust = encodeURIComponent(`${targetUrl}?t=${t}`);
   return [
-    `https://api.codetabs.com/v1/proxy?quest=${encoded}`,
+    `https://api.codetabs.com/v1/proxy?quest=${encodedWithBust}`,
     `https://api.allorigins.win/raw?url=${encoded}&t=${t}`
   ];
 }
@@ -697,22 +710,16 @@ function loadFromFile(input) {
 // ============================================================
 // CANVAS SETUP & DRAWING
 // ============================================================
+let canvasEventsBound = false;
+
 function initCanvas(img) {
   const canvas = document.getElementById('radarCanvas');
-  const wrap = document.getElementById('canvasWrap');
   const bgImg = document.getElementById('radarBgImg');
-  
-  let displayW = wrap.clientWidth;
-  if (!displayW || displayW < 10) {
-    displayW = window.innerWidth - 36;
-  }
-  const ratio = img.naturalHeight / img.naturalWidth;
-  const displayH = displayW * ratio;
 
   canvas.width = img.naturalWidth;
   canvas.height = img.naturalHeight;
-  canvas.style.width = displayW + 'px';
-  canvas.style.height = displayH + 'px';
+  canvas.style.width = '100%';
+  canvas.style.height = 'auto';
 
   bgImg.src = img.src;
   bgImg.style.display = 'block';
@@ -721,6 +728,9 @@ function initCanvas(img) {
   state.canvasH = img.naturalHeight;
 
   drawCanvas();
+
+  if (canvasEventsBound) return;
+  canvasEventsBound = true;
   
   const getPos = (e) => {
     const rect = canvas.getBoundingClientRect();
@@ -951,6 +961,21 @@ function selectColor(color, btn) {
   document.getElementById('calcBtn').disabled = false;
 }
 
+function applyManualCalibration() {
+  const x = parseInt(document.getElementById('calX').value);
+  const y = parseInt(document.getElementById('calY').value);
+  if (isNaN(x) || isNaN(y)) return;
+  
+  state.userPt = { x, y };
+  drawCanvas();
+  
+  // Enable confirm button if we are in step 2
+  if (state.step === 2) {
+    document.getElementById('confirmUserBtn').classList.remove('hidden');
+    document.getElementById('canvasHint').textContent = 'พิกัดเปลี่ยนแล้ว (แตะบนภาพเพื่อเปลี่ยนตำแหน่ง)';
+  }
+}
+
 // ============================================================
 // CALCULATIONS & RESULTS
 // ============================================================
@@ -967,8 +992,6 @@ function calculate() {
   const dUy = userPt.y - newRain.y;
   const distToUser = Math.sqrt(dUx * dUx + dUy * dUy);
 
-  const arrivalTime = speed > 0.1 ? distToUser / speed : 999;
-
   const rainDirX = dRx / (rainMoveDist || 1);
   const rainDirY = dRy / (rainMoveDist || 1);
   const toUserLen = distToUser || 1;
@@ -984,6 +1007,8 @@ function calculate() {
   const dotArr = arrX * toUserX + arrY * toUserY;
 
   const alignment = (dot + dotArr) / 2;
+  const isApproaching = alignment > 0.1 && speed > 0.1;
+  const arrivalTime = isApproaching ? distToUser / speed : null;
 
   let prob = 30;
   const dirBonus = Math.round(alignment * 35);
@@ -997,11 +1022,13 @@ function calculate() {
   else distScore = -10;
   prob += distScore;
 
-  let timeScore = 0;
-  if (arrivalTime < 15) timeScore = 20;
-  else if (arrivalTime < 30) timeScore = 10;
-  else if (arrivalTime < 60) timeScore = 0;
-  else timeScore = -10;
+  let timeScore = -10;
+  if (arrivalTime !== null) {
+    if (arrivalTime < 15) timeScore = 20;
+    else if (arrivalTime < 30) timeScore = 10;
+    else if (arrivalTime < 60) timeScore = 0;
+    else timeScore = -10;
+  }
   prob += timeScore;
 
   const intensityBonus = { green: 10, yellow: 20, red: 35 }[intensity];
@@ -1011,10 +1038,11 @@ function calculate() {
 
   showResult(prob, arrivalTime, {
     alignment: Math.round(alignment * 100),
+    isMovingAway: alignment <= 0.1,
     distToUser: Math.round(distToUser),
     speed: speed.toFixed(2),
     dirBonus, distScore, timeScore, intensityBonus,
-    arrivalTime: Math.round(arrivalTime),
+    arrivalTime: arrivalTime !== null ? Math.round(arrivalTime) : null,
   });
 }
 
@@ -1038,7 +1066,10 @@ function showResult(prob, arrivalTime, meta) {
 
   const t = document.getElementById('resultTime');
   const tl = document.getElementById('resultTimeLabel');
-  if (meta.arrivalTime > 120) {
+  if (meta.isMovingAway) {
+    t.textContent = 'เคลื่อนที่ออกห่าง';
+    tl.textContent = 'แนวโน้มไม่ตกถึงตำแหน่งคุณ';
+  } else if (meta.arrivalTime === null || meta.arrivalTime > 120) {
     t.textContent = '> 2 ชั่วโมง';
     tl.textContent = 'หรือไม่ถึงเลย';
   } else {
@@ -1104,6 +1135,49 @@ function restartAll() {
   document.querySelectorAll('.color-btn').forEach(b =>
     b.classList.remove('selected-green','selected-yellow','selected-red'));
   document.getElementById('calcBtn').disabled = true;
+}
+
+function reloadRadarImage() {
+  state = {
+    step: 1,
+    radarImg: null,
+    canvasW: 0, canvasH: 0,
+    userPt: null,
+    arrowStart: null, arrowEnd: null, arrowDrawing: false,
+    oldRain: null, newRain: null, rainPhase: 'old',
+    intensity: null,
+  };
+
+  document.getElementById('sec-canvas').classList.add('hidden');
+  document.getElementById('sec-5').classList.add('hidden');
+  document.getElementById('sec-6').classList.add('hidden');
+  document.getElementById('sec-1').classList.remove('hidden');
+
+  document.getElementById('confirmUserBtn').classList.add('hidden');
+  document.getElementById('arrowControls').classList.add('hidden');
+  document.getElementById('rainPtControls').classList.add('hidden');
+  document.getElementById('leg-old').style.display = 'none';
+  document.getElementById('leg-new').style.display = 'none';
+  document.getElementById('leg-dir').style.display = 'none';
+  document.getElementById('confirmRainBtn').disabled = true;
+  document.getElementById('stepInstruction').innerHTML =
+    '👆 <strong>ขั้นตอน 2:</strong> แตะบนภาพเรดาร์ที่ตำแหน่งบ้าน / ที่ทำงาน / จุดที่คุณต้องการตรวจ';
+  document.getElementById('canvasHint').textContent = 'แตะบนภาพเพื่อระบุตำแหน่งของคุณ';
+  document.getElementById('calX').value = '';
+  document.getElementById('calY').value = '';
+
+  document.querySelectorAll('.color-btn').forEach(b =>
+    b.classList.remove('selected-green','selected-yellow','selected-red'));
+  document.getElementById('calcBtn').disabled = true;
+
+  const bgImg = document.getElementById('radarBgImg');
+  if (bgImg) {
+    bgImg.style.display = 'none';
+    bgImg.removeAttribute('src');
+  }
+
+  setStep(1);
+  loadRadar();
 }
 </script>
 </body>
