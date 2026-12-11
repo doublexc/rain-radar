@@ -606,11 +606,22 @@
         ctx.stroke();
         ctx.setLineDash([]);
 
-        ctx.font = 'bold 11px Sarabun';
-        ctx.fillStyle = ring.color;
+        const labelY = y - radius - 3;
+        const drawAtTopInside = labelY < 14;
+        const textY = drawAtTopInside ? (y - radius + 3) : labelY;
+
+        ctx.save();
+        ctx.font = 'bold 12px Sarabun, sans-serif';
         ctx.textAlign = 'center';
-        ctx.textBaseline = 'bottom';
-        ctx.fillText(ring.label, x, y - radius - 3);
+        ctx.textBaseline = drawAtTopInside ? 'top' : 'bottom';
+        ctx.lineJoin = 'round';
+        ctx.miterLimit = 2;
+        ctx.lineWidth = 3.5;
+        ctx.strokeStyle = 'rgba(2, 5, 11, 0.92)';
+        ctx.strokeText(ring.label, x, textY);
+        ctx.fillStyle = ring.color;
+        ctx.fillText(ring.label, x, textY);
+        ctx.restore();
       });
 
       // หมุดกึ่งกลาง
