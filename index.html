@@ -94,7 +94,21 @@
 
     /* Manual position input */
     .cal-box { margin-top: 12px; background: var(--surface); border: 1px solid var(--border); padding: 12px; border-radius: 10px; }
-    .cal-title { font-size: 12px; color: var(--text-dim); margin-bottom: 8px; }
+    .cal-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; gap: 8px; }
+    .cal-title { font-size: 12px; color: var(--text-dim); }
+    .btn-clear-pin {
+      background: transparent;
+      border: 1px solid var(--border);
+      color: var(--text-dim);
+      font-family: 'Sarabun', sans-serif;
+      font-size: 11px;
+      font-weight: 600;
+      padding: 3px 8px;
+      border-radius: 6px;
+      cursor: pointer;
+      display: none;
+    }
+    .btn-clear-pin:hover { border-color: var(--red); color: #fca5a5; }
     .cal-tabs { display: flex; gap: 6px; margin-bottom: 8px; }
     .cal-tab {
       flex: 1; padding: 7px 10px; border-radius: 8px;
@@ -141,6 +155,69 @@
       padding: 12px;
       position: relative;
     }
+    .radar-toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 8px;
+      font-size: 11px;
+    }
+    .update-status {
+      color: var(--text-dim);
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .toolbar-actions {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .chip-btn {
+      background: var(--surface2);
+      color: var(--text-dim);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 4px 8px;
+      font-family: 'Sarabun', sans-serif;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all .15s;
+    }
+    .chip-btn.active {
+      background: rgba(0, 212, 255, 0.16);
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+    .zoom-group {
+      display: inline-flex;
+      align-items: center;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      overflow: hidden;
+    }
+    .zoom-btn {
+      background: transparent;
+      border: none;
+      color: var(--text-dim);
+      font-family: 'Sarabun', sans-serif;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 4px 8px;
+      cursor: pointer;
+    }
+    .zoom-btn + .zoom-btn {
+      border-left: 1px solid var(--border);
+    }
+    .zoom-btn.active {
+      background: var(--accent);
+      color: #04101e;
+    }
+
     .canvas-wrap {
       position: relative;
       width: 100%;
@@ -155,7 +232,16 @@
       align-items: center;
       justify-content: center;
     }
-    .canvas-wrap img {
+    .radar-stage {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      transform-origin: 0 0;
+      will-change: transform;
+    }
+    .radar-stage img {
       position: absolute;
       top: 0;
       left: 0;
@@ -166,7 +252,7 @@
       pointer-events: none;
       z-index: 1;
     }
-    .canvas-wrap canvas {
+    .radar-stage canvas {
       position: absolute;
       top: 0;
       left: 0;
@@ -176,6 +262,12 @@
       touch-action: none;
       z-index: 2;
     }
+    .canvas-wrap.zoomed .radar-stage canvas {
+      cursor: grab;
+    }
+    .canvas-wrap.zoomed.dragging .radar-stage canvas {
+      cursor: grabbing;
+    }
 
     .loading-overlay {
       color: var(--text-dim);
@@ -184,7 +276,8 @@
       flex-direction: column;
       align-items: center;
       gap: 10px;
-      z-index: 0;
+      z-index: 3;
+      pointer-events: none;
     }
 
     .hint-text {
@@ -246,7 +339,7 @@
       ">
         👤 <span id="viewCountNum">0</span>
       </div>
-      <a href="manual.html" style="
+      <a id="manualModeLink" href="manual.html" style="
         text-decoration: none;
         font-size: 12px;
         font-weight: 700;
@@ -294,13 +387,29 @@
     </div>
 
     <div class="radar-card">
+      <div class="radar-toolbar">
+        <div class="update-status" id="lastUpdateText">🕒 กำลังดึงภาพล่าสุด...</div>
+        <div class="toolbar-actions">
+          <button type="button" class="chip-btn" id="autoRefreshBtn" onclick="toggleAutoRefresh()" title="เปิด/ปิดการรีเฟรชภาพอัตโนมัติทุก 15 นาที">
+            ⏱️ อัตโนมัติ 15 นาที: ปิด
+          </button>
+          <div class="zoom-group" role="group" aria-label="ระดับการซูม">
+            <button type="button" class="zoom-btn active" data-zoom="1" onclick="setZoom(1)">1x</button>
+            <button type="button" class="zoom-btn" data-zoom="2" onclick="setZoom(2)">2x</button>
+            <button type="button" class="zoom-btn" data-zoom="3" onclick="setZoom(3)">3x</button>
+          </div>
+        </div>
+      </div>
+
       <div class="canvas-wrap" id="canvasWrap">
         <div class="loading-overlay" id="loadingRadar">
           <div class="spinner"></div>
           <div>กำลังโหลดภาพเรดาร์สด...</div>
         </div>
-        <img id="radarImg" alt="เรดาร์หนองแขม">
-        <canvas id="overlayCanvas"></canvas>
+        <div class="radar-stage" id="radarStage">
+          <img id="radarImg" alt="เรดาร์หนองแขม">
+          <canvas id="overlayCanvas"></canvas>
+        </div>
       </div>
       <div class="hint-text" id="statusHint">
         👆 แตะบนภาพเพื่อปักหมุดเอง หรือกดปุ่ม GPS ด้านบน
@@ -308,7 +417,10 @@
     </div>
 
     <div class="cal-box">
-      <div class="cal-title">⌨️ ระบุตำแหน่งหมุดเอง:</div>
+      <div class="cal-header">
+        <div class="cal-title">⌨️ ระบุตำแหน่งหมุดเอง:</div>
+        <button type="button" class="btn-clear-pin" id="clearPinBtn" onclick="clearSavedPin()">🗑️ ล้างหมุด</button>
+      </div>
       <div class="cal-tabs">
         <button class="cal-tab active" id="calTabLatLon" onclick="setCalMode('latlon')">ละติจูด / ลองจิจูด</button>
         <button class="cal-tab" id="calTabPixel" onclick="setCalMode('pixel')">Pixel (X, Y)</button>
@@ -339,6 +451,11 @@
     const BASE_KM_PER_PX = 0.30;
     const RADAR_MAX_KM = 120;
 
+    const STORAGE_PIN_KEY = 'rainRadar_savedPin_v1';
+    const STORAGE_AUTO_REFRESH_KEY = 'rainRadar_autoRefresh_v1';
+    const AUTO_REFRESH_MINUTES = 15;
+    const AUTO_REFRESH_MS = AUTO_REFRESH_MINUTES * 60 * 1000;
+
     const RADAR_URL = 'https://weather.tmd.go.th/pic_bmankLoop.gif';
     const PROXY_LIST = [
       (url) => url + '?t=' + Date.now(),
@@ -352,15 +469,40 @@
       userLatLon: null,
       imgWidth: BASE_WIDTH,
       imgHeight: BASE_HEIGHT,
-      pxPerKm: 1 / BASE_KM_PER_PX
+      pxPerKm: 1 / BASE_KM_PER_PX,
+      zoom: 1,
+      panX: 0,
+      panY: 0,
+      autoRefresh: false
     };
 
     let currentLoadToken = 0;
+    let autoRefreshTimer = null;
 
+    const canvasWrap = document.getElementById('canvasWrap');
+    const radarStage = document.getElementById('radarStage');
     const canvas = document.getElementById('overlayCanvas');
     const ctx = canvas.getContext('2d');
     const radarImg = document.getElementById('radarImg');
     const loadingBox = document.getElementById('loadingRadar');
+
+    function storageGet(key) {
+      try { return localStorage.getItem(key); } catch (e) { return null; }
+    }
+
+    function storageSet(key, val) {
+      try { localStorage.setItem(key, val); } catch (e) {}
+    }
+
+    function storageRemove(key) {
+      try { localStorage.removeItem(key); } catch (e) {}
+    }
+
+    function formatThaiTime(date) {
+      const hh = String(date.getHours()).padStart(2, '0');
+      const mm = String(date.getMinutes()).padStart(2, '0');
+      return `${hh}:${mm} น.`;
+    }
 
     function getCalibration() {
       const scaleX = state.imgWidth / BASE_WIDTH;
@@ -413,9 +555,173 @@
       return distKm <= RADAR_MAX_KM;
     }
 
+    function updateManualModeLink() {
+      const link = document.getElementById('manualModeLink');
+      if (!link) return;
+      if (state.userPos) {
+        const rx = Math.round(state.userPos.x);
+        const ry = Math.round(state.userPos.y);
+        link.href = `manual.html?x=${rx}&y=${ry}`;
+      } else {
+        link.href = 'manual.html';
+      }
+    }
+
+    function applyUserPin(pos, latLon, labelPrefix, persist = true) {
+      state.userPos = pos;
+      state.userLatLon = latLon;
+
+      drawOverlay();
+      syncCalInputs();
+      updateManualModeLink();
+
+      const clearBtn = document.getElementById('clearPinBtn');
+      if (clearBtn) clearBtn.style.display = 'inline-block';
+
+      const zoomHint = state.zoom > 1 ? ' • ลากเพื่อเลื่อนภาพ' : '';
+      document.getElementById('statusHint').innerHTML =
+        `📍 ${labelPrefix}: <strong>Lat ${latLon.lat.toFixed(4)}, Lon ${latLon.lon.toFixed(4)}</strong> ` +
+        `<span style="color: var(--text-dim); font-size: 11px;">(Pixel: X=${Math.round(pos.x)}, Y=${Math.round(pos.y)}${zoomHint})</span>`;
+
+      if (persist) {
+        storageSet(STORAGE_PIN_KEY, JSON.stringify({
+          x: pos.x,
+          y: pos.y,
+          lat: latLon.lat,
+          lon: latLon.lon,
+          savedAt: Date.now()
+        }));
+      }
+    }
+
+    function restoreSavedPin() {
+      const raw = storageGet(STORAGE_PIN_KEY);
+      if (!raw) return;
+      try {
+        const saved = JSON.parse(raw);
+        if (saved && Number.isFinite(saved.lat) && Number.isFinite(saved.lon)) {
+          const pos = latLonToPixel(saved.lat, saved.lon);
+          if (isWithinRadarRange(pos)) {
+            applyUserPin(pos, { lat: saved.lat, lon: saved.lon }, 'พิกัดที่บันทึกไว้', false);
+          }
+        }
+      } catch (e) {}
+    }
+
+    function clearSavedPin() {
+      storageRemove(STORAGE_PIN_KEY);
+      state.userPos = null;
+      state.userLatLon = null;
+      drawOverlay();
+      updateManualModeLink();
+
+      document.getElementById('calLat').value = '';
+      document.getElementById('calLon').value = '';
+      document.getElementById('calX').value = '';
+      document.getElementById('calY').value = '';
+
+      const clearBtn = document.getElementById('clearPinBtn');
+      if (clearBtn) clearBtn.style.display = 'none';
+
+      document.getElementById('statusHint').textContent = '👆 แตะบนภาพเพื่อปักหมุดเอง หรือกดปุ่ม GPS ด้านบน';
+    }
+
+    // ============================================================
+    // AUTO-REFRESH (15 MINUTES)
+    // ============================================================
+    function updateAutoRefreshUI() {
+      const btn = document.getElementById('autoRefreshBtn');
+      if (!btn) return;
+      btn.classList.toggle('active', state.autoRefresh);
+      if (state.autoRefresh) {
+        const nextTime = formatThaiTime(new Date(Date.now() + AUTO_REFRESH_MS));
+        btn.textContent = `⏱️ อัตโนมัติ ${AUTO_REFRESH_MINUTES} นาที: เปิด (${nextTime})`;
+      } else {
+        btn.textContent = `⏱️ อัตโนมัติ ${AUTO_REFRESH_MINUTES} นาที: ปิด`;
+      }
+    }
+
+    function scheduleAutoRefresh() {
+      if (autoRefreshTimer) {
+        clearInterval(autoRefreshTimer);
+        autoRefreshTimer = null;
+      }
+      if (state.autoRefresh) {
+        autoRefreshTimer = setInterval(() => {
+          reloadRadar(true);
+        }, AUTO_REFRESH_MS);
+      }
+      updateAutoRefreshUI();
+    }
+
+    function toggleAutoRefresh() {
+      state.autoRefresh = !state.autoRefresh;
+      storageSet(STORAGE_AUTO_REFRESH_KEY, state.autoRefresh ? '1' : '0');
+      scheduleAutoRefresh();
+    }
+
+    // ============================================================
+    // ZOOM & PAN CONTROLS
+    // ============================================================
+    function clampPan(panX, panY, zoom) {
+      const rect = canvasWrap.getBoundingClientRect();
+      const wrapW = rect.width || 0;
+      const wrapH = rect.height || 0;
+      const minX = wrapW * (1 - zoom);
+      const minY = wrapH * (1 - zoom);
+      return {
+        x: Math.min(0, Math.max(minX, panX)),
+        y: Math.min(0, Math.max(minY, panY))
+      };
+    }
+
+    function applyTransform() {
+      const clamped = clampPan(state.panX, state.panY, state.zoom);
+      state.panX = clamped.x;
+      state.panY = clamped.y;
+      radarStage.style.transform = `translate(${state.panX}px, ${state.panY}px) scale(${state.zoom})`;
+      canvasWrap.classList.toggle('zoomed', state.zoom > 1);
+    }
+
+    function setZoom(newZoom) {
+      const rect = canvasWrap.getBoundingClientRect();
+      const wrapW = rect.width || 0;
+      const wrapH = rect.height || 0;
+
+      state.zoom = newZoom;
+      document.querySelectorAll('.zoom-btn').forEach(btn => {
+        btn.classList.toggle('active', Number(btn.dataset.zoom) === newZoom);
+      });
+
+      if (newZoom <= 1 || wrapW <= 0 || wrapH <= 0) {
+        state.panX = 0;
+        state.panY = 0;
+      } else {
+        // ซูมเข้าหาตำแหน่งหมุดผู้ใช้ (หรือกึ่งกลางภาพหากยังไม่ได้ปักหมุด)
+        const focusRatioX = state.userPos ? (state.userPos.x / state.imgWidth) : 0.5;
+        const focusRatioY = state.userPos ? (state.userPos.y / state.imgHeight) : 0.5;
+        state.panX = (wrapW / 2) - (focusRatioX * wrapW * newZoom);
+        state.panY = (wrapH / 2) - (focusRatioY * wrapH * newZoom);
+      }
+
+      applyTransform();
+    }
+
+    window.addEventListener('resize', () => {
+      if (state.zoom > 1) applyTransform();
+    });
+
+    // ============================================================
+    // INITIALIZATION & IMAGE LOADING
+    // ============================================================
     window.addEventListener('DOMContentLoaded', () => {
       canvas.width = state.imgWidth;
       canvas.height = state.imgHeight;
+      restoreSavedPin();
+
+      state.autoRefresh = storageGet(STORAGE_AUTO_REFRESH_KEY) === '1';
+      scheduleAutoRefresh();
+
       loadRadarImage(0, ++currentLoadToken);
       setupCanvasEvents();
     });
@@ -423,10 +729,13 @@
     function loadRadarImage(proxyIndex, loadToken) {
       if (loadToken !== currentLoadToken) return;
 
+      const statusEl = document.getElementById('lastUpdateText');
+
       if (proxyIndex >= PROXY_LIST.length) {
         radarImg.onload = null;
         radarImg.onerror = null;
         if (loadingBox) loadingBox.innerHTML = '⚠️ โหลดภาพไม่สำเร็จ กรุณากดรีเฟรช';
+        if (statusEl) statusEl.textContent = '⚠️ โหลดภาพไม่สำเร็จ';
         showAlert('ไม่สามารถโหลดภาพเรดาร์ได้ในขณะนี้ กรุณากดปุ่มรีเฟรชอีกครั้ง');
         return;
       }
@@ -461,10 +770,18 @@
         canvas.height = state.imgHeight;
 
         if (dimChanged && state.userLatLon) {
-          state.userPos = latLonToPixel(state.userLatLon.lat, state.userLatLon.lon);
-          syncCalInputs();
+          const updatedPos = latLonToPixel(state.userLatLon.lat, state.userLatLon.lon);
+          applyUserPin(updatedPos, state.userLatLon, 'ตำแหน่งหมุดของคุณ', true);
+        } else {
+          drawOverlay();
         }
-        drawOverlay();
+
+        if (statusEl) {
+          statusEl.textContent = `🕒 อัปเดตภาพเมื่อ ${formatThaiTime(new Date())}`;
+        }
+        if (state.autoRefresh) {
+          updateAutoRefreshUI();
+        }
       };
 
       radarImg.onerror = () => {
@@ -477,23 +794,78 @@
       radarImg.src = targetSrc;
     }
 
-    function reloadRadar() {
+    function reloadRadar(isAuto = false) {
       hideAlert();
       radarImg.onload = null;
       radarImg.onerror = null;
-      if (loadingBox) {
+
+      const statusEl = document.getElementById('lastUpdateText');
+      if (statusEl) {
+        statusEl.textContent = isAuto ? '🕒 กำลังรีเฟรชภาพอัตโนมัติ...' : '🕒 กำลังดึงภาพล่าสุด...';
+      }
+
+      if (!isAuto && loadingBox && radarImg.style.display === 'none') {
         loadingBox.style.display = 'flex';
         loadingBox.innerHTML = '<div class="spinner"></div><div>กำลังโหลดภาพเรดาร์สด...</div>';
       }
+
+      if (!isAuto && state.autoRefresh) {
+        scheduleAutoRefresh();
+      }
+
       loadRadarImage(0, ++currentLoadToken);
     }
 
     function setupCanvasEvents() {
+      let activePointerId = null;
+      let startClientX = 0;
+      let startClientY = 0;
+      let startPanX = 0;
+      let startPanY = 0;
+      let isDragging = false;
+
       canvas.addEventListener('pointerdown', (e) => {
         if (e.button !== undefined && e.button !== 0) return;
         e.preventDefault();
-        hideAlert();
+        activePointerId = e.pointerId;
+        startClientX = e.clientX;
+        startClientY = e.clientY;
+        startPanX = state.panX;
+        startPanY = state.panY;
+        isDragging = false;
+        if (canvas.setPointerCapture) {
+          try { canvas.setPointerCapture(e.pointerId); } catch (err) {}
+        }
+      });
 
+      canvas.addEventListener('pointermove', (e) => {
+        if (e.pointerId !== activePointerId || state.zoom <= 1) return;
+        const dx = e.clientX - startClientX;
+        const dy = e.clientY - startClientY;
+        if (!isDragging && Math.hypot(dx, dy) > 6) {
+          isDragging = true;
+          canvasWrap.classList.add('dragging');
+        }
+        if (isDragging) {
+          state.panX = startPanX + dx;
+          state.panY = startPanY + dy;
+          applyTransform();
+        }
+      });
+
+      const finishPointer = (e) => {
+        if (e.pointerId !== activePointerId) return;
+        const wasDragging = isDragging;
+        activePointerId = null;
+        isDragging = false;
+        canvasWrap.classList.remove('dragging');
+        if (canvas.releasePointerCapture) {
+          try { canvas.releasePointerCapture(e.pointerId); } catch (err) {}
+        }
+
+        if (wasDragging || e.type === 'pointercancel') return;
+
+        hideAlert();
         const rect = canvas.getBoundingClientRect();
         if (rect.width <= 0 || rect.height <= 0) return;
 
@@ -509,17 +881,12 @@
           return;
         }
 
-        state.userPos = pos;
         const coords = pixelToLatLon(x, y);
-        state.userLatLon = coords;
+        applyUserPin(pos, coords, 'ปักหมุดที่', true);
+      };
 
-        drawOverlay();
-        syncCalInputs();
-
-        document.getElementById('statusHint').innerHTML = 
-          `📍 ปักหมุดที่: <strong>Lat ${coords.lat.toFixed(4)}, Lon ${coords.lon.toFixed(4)}</strong> ` +
-          `<span style="color: var(--text-dim); font-size: 11px;">(Pixel: X=${Math.round(x)}, Y=${Math.round(y)})</span>`;
-      });
+      canvas.addEventListener('pointerup', finishPointer);
+      canvas.addEventListener('pointercancel', finishPointer);
     }
 
     function requestGPS() {
@@ -553,14 +920,8 @@
             return;
           }
 
-          state.userPos = pixelPos;
-          state.userLatLon = { lat, lon };
-          drawOverlay();
-          syncCalInputs();
-
-          document.getElementById('statusHint').innerHTML = 
-            `📍 ล็อกพิกัด GPS แล้ว: <strong>Lat ${lat.toFixed(4)}, Lon ${lon.toFixed(4)}</strong> ` +
-            `<span style="color: var(--text-dim); font-size: 11px;">(Pixel: X=${Math.round(pixelPos.x)}, Y=${Math.round(pixelPos.y)})</span>`;
+          applyUserPin(pixelPos, { lat, lon }, 'ล็อกพิกัด GPS แล้ว', true);
+          if (state.zoom > 1) setZoom(state.zoom);
         },
         (error) => {
           btn.disabled = false;
@@ -718,14 +1079,8 @@
         latLon = pixelToLatLon(x, y);
       }
 
-      state.userPos = pos;
-      state.userLatLon = latLon;
-      drawOverlay();
-      syncCalInputs();
-
-      document.getElementById('statusHint').innerHTML =
-        `📍 ปักหมุดที่: <strong>Lat ${latLon.lat.toFixed(4)}, Lon ${latLon.lon.toFixed(4)}</strong> ` +
-        `<span style="color: var(--text-dim); font-size: 11px;">(Pixel: X=${Math.round(pos.x)}, Y=${Math.round(pos.y)})</span>`;
+      applyUserPin(pos, latLon, 'ปักหมุดที่', true);
+      if (state.zoom > 1) setZoom(state.zoom);
     }
 
     function showAlert(msg) {
