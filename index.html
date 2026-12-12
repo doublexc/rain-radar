@@ -173,6 +173,7 @@
     .toolbar-actions {
       display: inline-flex;
       align-items: center;
+      flex-wrap: wrap;
       gap: 6px;
     }
     .chip-btn {
@@ -390,6 +391,9 @@
       <div class="radar-toolbar">
         <div class="update-status" id="lastUpdateText">🕒 กำลังดึงภาพล่าสุด...</div>
         <div class="toolbar-actions">
+          <button type="button" class="chip-btn" id="refOverlayBtn" onclick="toggleRefOverlay()" title="แสดง/ซ่อนจุดศูนย์กลางสถานีหนองแขมและวงขอบเขต 120 กม.">
+            🎯 จุดอ้างอิง: ปิด
+          </button>
           <button type="button" class="chip-btn" id="autoRefreshBtn" onclick="toggleAutoRefresh()" title="เปิด/ปิดการรีเฟรชภาพอัตโนมัติทุก 15 นาที">
             ⏱️ อัตโนมัติ 15 นาที: ปิด
           </button>
@@ -453,6 +457,7 @@
 
     const STORAGE_PIN_KEY = 'rainRadar_savedPin_v1';
     const STORAGE_AUTO_REFRESH_KEY = 'rainRadar_autoRefresh_v1';
+    const STORAGE_REF_OVERLAY_KEY = 'rainRadar_showRef_v1';
     const AUTO_REFRESH_MINUTES = 15;
     const AUTO_REFRESH_MS = AUTO_REFRESH_MINUTES * 60 * 1000;
 
@@ -473,7 +478,8 @@
       zoom: 1,
       panX: 0,
       panY: 0,
-      autoRefresh: false
+      autoRefresh: false,
+      showRefOverlay: false
     };
 
     let currentLoadToken = 0;
@@ -627,6 +633,23 @@
     }
 
     // ============================================================
+    // REFERENCE OVERLAY TOGGLE (NONG KHAEM STATION & 120 KM RING)
+    // ============================================================
+    function updateRefOverlayUI() {
+      const btn = document.getElementById('refOverlayBtn');
+      if (!btn) return;
+      btn.classList.toggle('active', state.showRefOverlay);
+      btn.textContent = state.showRefOverlay ? '🎯 จุดอ้างอิง: เปิด' : '🎯 จุดอ้างอิง: ปิด';
+    }
+
+    function toggleRefOverlay() {
+      state.showRefOverlay = !state.showRefOverlay;
+      storageSet(STORAGE_REF_OVERLAY_KEY, state.showRefOverlay ? '1' : '0');
+      updateRefOverlayUI();
+      drawOverlay();
+    }
+
+    // ============================================================
     // AUTO-REFRESH (15 MINUTES)
     // ============================================================
     function updateAutoRefreshUI() {
@@ -717,7 +740,12 @@
     window.addEventListener('DOMContentLoaded', () => {
       canvas.width = state.imgWidth;
       canvas.height = state.imgHeight;
+
+      state.showRefOverlay = storageGet(STORAGE_REF_OVERLAY_KEY) === '1';
+      updateRefOverlayUI();
+
       restoreSavedPin();
+      drawOverlay();
 
       state.autoRefresh = storageGet(STORAGE_AUTO_REFRESH_KEY) === '1';
       scheduleAutoRefresh();
@@ -940,8 +968,87 @@
       );
     }
 
+    function drawOutlinedLabel(text, x, y, fillColor, baseline = 'bottom') {
+      ctx.save();
+      ctx.font = 'bold 12px Sarabun, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = baseline;
+      ctx.lineJoin = 'round';
+      ctx.miterLimit = 2;
+      ctx.lineWidth = 3.5;
+      ctx.strokeStyle = 'rgba(2, 5, 11, 0.92)';
+      ctx.strokeText(text, x, y);
+      ctx.fillStyle = fillColor;
+      ctx.fillText(text, x, y);
+      ctx.restore();
+    }
+
+    function drawReferenceOverlay() {
+      const cal = getCalibration();
+      const rx = RADAR_MAX_KM / cal.kmPerPxX;
+      const ry = RADAR_MAX_KM / cal.kmPerPxY;
+
+      // วงขอบเขตตรวจวัดสูงสุด 120 กม.
+      ctx.save();
+      ctx.beginPath();
+      ctx.ellipse(cal.centerX, cal.centerY, rx, ry, 0, 0, Math.PI * 2);
+      ctx.strokeStyle = 'rgba(0, 212, 255, 0.6)';
+      ctx.lineWidth = 1.75;
+      ctx.setLineDash([8, 6]);
+      ctx.stroke();
+      ctx.restore();
+
+      const topY = cal.centerY - ry;
+      const labelInside = topY < 16;
+      drawOutlinedLabel(
+        'ขอบเขต 120 กม.',
+        cal.centerX,
+        labelInside ? (topY + 4) : (topY - 4),
+        '#38bdf8',
+        labelInside ? 'top' : 'bottom'
+      );
+
+      // กากบาทจุดอ้างอิงสถานีหนองแขม
+      const arm = 13;
+      ctx.save();
+      ctx.lineCap = 'round';
+
+      ctx.beginPath();
+      ctx.moveTo(cal.centerX - arm, cal.centerY);
+      ctx.lineTo(cal.centerX + arm, cal.centerY);
+      ctx.moveTo(cal.centerX, cal.centerY - arm);
+      ctx.lineTo(cal.centerX, cal.centerY + arm);
+      ctx.strokeStyle = 'rgba(2, 5, 11, 0.92)';
+      ctx.lineWidth = 4;
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.moveTo(cal.centerX - arm, cal.centerY);
+      ctx.lineTo(cal.centerX + arm, cal.centerY);
+      ctx.moveTo(cal.centerX, cal.centerY - arm);
+      ctx.lineTo(cal.centerX, cal.centerY + arm);
+      ctx.strokeStyle = '#00d4ff';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.arc(cal.centerX, cal.centerY, 3.5, 0, Math.PI * 2);
+      ctx.fillStyle = '#00d4ff';
+      ctx.fill();
+      ctx.strokeStyle = '#02050b';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+      ctx.restore();
+
+      drawOutlinedLabel('สถานีหนองแขม', cal.centerX, cal.centerY + arm + 4, '#38bdf8', 'top');
+    }
+
     function drawOverlay() {
       ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      if (state.showRefOverlay) {
+        drawReferenceOverlay();
+      }
 
       if (!state.userPos) return;
 
@@ -971,18 +1078,13 @@
         const drawAtTopInside = labelY < 14;
         const textY = drawAtTopInside ? (y - radius + 3) : labelY;
 
-        ctx.save();
-        ctx.font = 'bold 12px Sarabun, sans-serif';
-        ctx.textAlign = 'center';
-        ctx.textBaseline = drawAtTopInside ? 'top' : 'bottom';
-        ctx.lineJoin = 'round';
-        ctx.miterLimit = 2;
-        ctx.lineWidth = 3.5;
-        ctx.strokeStyle = 'rgba(2, 5, 11, 0.92)';
-        ctx.strokeText(ring.label, x, textY);
-        ctx.fillStyle = ring.color;
-        ctx.fillText(ring.label, x, textY);
-        ctx.restore();
+        drawOutlinedLabel(
+          ring.label,
+          x,
+          textY,
+          ring.color,
+          drawAtTopInside ? 'top' : 'bottom'
+        );
       });
 
       // หมุดกึ่งกลาง
