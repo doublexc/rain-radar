@@ -384,7 +384,6 @@
 <body>
 
 <!-- HEADER -->
-<!-- ตัวอย่างการใส่ใน header ของ manual.html -->
 <div class="header" style="display: flex; justify-content: space-between; align-items: center;">
   <div style="display: flex; align-items: center; gap: 10px;">
     <div class="header-icon">🌧️</div>
@@ -561,15 +560,18 @@
 
 <script>
 // ============================================================
-// STATE
+// STATE & CROSS-PAGE PIN SYNC
 // ============================================================
+const STORAGE_PIN_KEY = 'rainRadar_savedPin_v1';
+
 let state = {
   step: 1,
   radarImg: null,
+  isLocalFile: false,
   canvasW: 0, canvasH: 0,
   userPt: null,
   arrowStart: null, arrowEnd: null, arrowDrawing: false,
-  oldRain: null, newRain: null, rainPhase: 'old', // 'old' | 'new'
+  oldRain: null, newRain: null, rainPhase: 'old',
   intensity: null,
 };
 
@@ -587,6 +589,60 @@ const RADAR_SOURCES = [
 
 const RADAR_TIME_SPAN = 50; // minutes across all frames
 let currentSourceIndex = 0;
+
+function readIncomingPin() {
+  try {
+    const params = new URLSearchParams(window.location.search);
+    const rawX = params.get('x');
+    const rawY = params.get('y');
+    if (rawX !== null && rawY !== null && rawX.trim() !== '' && rawY.trim() !== '') {
+      const x = Number(rawX);
+      const y = Number(rawY);
+      if (Number.isFinite(x) && Number.isFinite(y) && x >= 0 && y >= 0) {
+        return { x, y, source: 'url' };
+      }
+    }
+  } catch (e) {}
+
+  try {
+    const savedRaw = localStorage.getItem(STORAGE_PIN_KEY);
+    if (savedRaw) {
+      const saved = JSON.parse(savedRaw);
+      if (saved && Number.isFinite(saved.x) && Number.isFinite(saved.y) && saved.x >= 0 && saved.y >= 0) {
+        return { x: saved.x, y: saved.y, source: 'storage' };
+      }
+    }
+  } catch (e) {}
+
+  return null;
+}
+
+function applyIncomingPinIfAvailable(imgWidth, imgHeight) {
+  const incoming = readIncomingPin();
+  if (!incoming) return false;
+
+  // พิกัดจากหน้าแรกอ้างอิงภาพสถานีหนองแขม (sourceIndex === 0 หรือไฟล์ที่อัปโหลดเอง)
+  if (currentSourceIndex !== 0 && !state.isLocalFile) {
+    document.getElementById('canvasHint').textContent =
+      '⚠️ ภาพนี้มาจากสถานีสำรอง (ไม่ใช่หนองแขม) กรุณาแตะระบุตำแหน่งของคุณบนภาพใหม่';
+    return false;
+  }
+
+  if (incoming.x > imgWidth || incoming.y > imgHeight) return false;
+
+  state.userPt = { x: incoming.x, y: incoming.y };
+  document.getElementById('calX').value = Math.round(incoming.x);
+  document.getElementById('calY').value = Math.round(incoming.y);
+  document.getElementById('confirmUserBtn').classList.remove('hidden');
+
+  const sourceLabel = incoming.source === 'url' ? 'จากหน้าเรดาร์หลัก' : 'ที่บันทึกไว้';
+  document.getElementById('canvasHint').textContent =
+    `📍 รับพิกัด${sourceLabel}แล้ว (X=${Math.round(incoming.x)}, Y=${Math.round(incoming.y)}) — แตะบนภาพเพื่อเปลี่ยนจุดได้`;
+  document.getElementById('stepInstruction').innerHTML =
+    `👆 <strong>ขั้นตอน 2:</strong> ดึงพิกัด${sourceLabel}เรียบร้อยแล้ว กด <strong>"ยืนยันตำแหน่ง"</strong> เพื่อไปขั้นถัดไป หรือแตะบนภาพเพื่อย้ายจุด`;
+
+  return true;
+}
 
 // สร้างรายการ Proxy สำหรับปลดล็อก CORS
 function getProxyUrls(targetUrl) {
@@ -616,6 +672,16 @@ function setStep(n) {
   }
 }
 
+window.addEventListener('DOMContentLoaded', () => {
+  const incoming = readIncomingPin();
+  if (incoming) {
+    document.getElementById('calX').value = Math.round(incoming.x);
+    document.getElementById('calY').value = Math.round(incoming.y);
+    // โหลดภาพเรดาร์ให้อัตโนมัติทันทีเมื่อมีพิกัดส่งต่อมาจากหน้าหลักหรือบันทึกไว้
+    loadRadar();
+  }
+});
+
 // ============================================================
 // STEP 1: LOAD RADAR (WITH AUTO-FALLBACK)
 // ============================================================
@@ -633,9 +699,10 @@ function tryFetchRadar(sourceIdx, proxyIdx) {
   const proxies = getProxyUrls(source.url);
 
   const img = new Image();
-  // 💡 เอา img.crossOrigin = 'anonymous'; ออก เพื่อให้ดึงภาพข้ามโดเมนมาแสดงได้โดยไม่ถูกบล็อก CORS
 
   img.onload = () => {
+    currentSourceIndex = sourceIdx;
+    state.isLocalFile = false;
     document.getElementById('loadingBox').classList.add('hidden');
     state.radarImg = img;
     document.getElementById('sec-1').classList.add('hidden');
@@ -663,7 +730,7 @@ function tryFetchRadar(sourceIdx, proxyIdx) {
     }
   };
 
-  // proxyIdx === 0 : ยิงตรงเข้ากรมอุตุฯ โดยไม่ผ่าน Proxy (ทะลุบล็อกได้ 100%)
+  // proxyIdx === 0 : ยิงตรงเข้ากรมอุตุฯ โดยไม่ผ่าน Proxy
   if (proxyIdx === 0) {
     img.src = source.url + '?t=' + Date.now();
   } else {
@@ -696,6 +763,7 @@ function loadFromFile(input) {
   const url = URL.createObjectURL(file);
   const img = new Image();
   img.onload = () => {
+    state.isLocalFile = true;
     document.getElementById('loadingBox').classList.add('hidden');
     state.radarImg = img;
     document.getElementById('sec-1').classList.add('hidden');
@@ -727,6 +795,10 @@ function initCanvas(img) {
   state.canvasW = img.naturalWidth;
   state.canvasH = img.naturalHeight;
 
+  if (!state.userPt) {
+    applyIncomingPinIfAvailable(img.naturalWidth, img.naturalHeight);
+  }
+
   drawCanvas();
 
   if (canvasEventsBound) return;
@@ -753,6 +825,8 @@ function initCanvas(img) {
     const pos = getPos(e);
     if (state.step === 2) {
       state.userPt = pos;
+      document.getElementById('calX').value = Math.round(pos.x);
+      document.getElementById('calY').value = Math.round(pos.y);
       drawCanvas();
       document.getElementById('confirmUserBtn').classList.remove('hidden');
       document.getElementById('canvasHint').textContent = 'แตะใหม่เพื่อเปลี่ยนตำแหน่ง';
@@ -962,9 +1036,16 @@ function selectColor(color, btn) {
 }
 
 function applyManualCalibration() {
-  const x = parseInt(document.getElementById('calX').value);
-  const y = parseInt(document.getElementById('calY').value);
-  if (isNaN(x) || isNaN(y)) return;
+  const x = parseFloat(document.getElementById('calX').value);
+  const y = parseFloat(document.getElementById('calY').value);
+  if (!Number.isFinite(x) || !Number.isFinite(y)) return;
+
+  if (state.canvasW > 0 && state.canvasH > 0) {
+    if (x < 0 || x > state.canvasW || y < 0 || y > state.canvasH) {
+      alert(`ค่าพิกัดอยู่นอกขอบเขตภาพ (X: 0–${state.canvasW}, Y: 0–${state.canvasH})`);
+      return;
+    }
+  }
   
   state.userPt = { x, y };
   drawCanvas();
@@ -1093,13 +1174,11 @@ function showResult(prob, arrivalTime, meta) {
     ).join('');
 }
 
-// ============================================================
-// RESTART
-// ============================================================
 function restartAll() {
   state = {
     step: 1,
     radarImg: state.radarImg,
+    isLocalFile: state.isLocalFile,
     canvasW: state.canvasW,
     canvasH: state.canvasH,
     userPt: null,
@@ -1124,6 +1203,7 @@ function restartAll() {
       '👆 <strong>ขั้นตอน 2:</strong> แตะบนภาพเรดาร์ที่ตำแหน่งบ้าน / ที่ทำงาน / จุดที่คุณต้องการตรวจ';
     document.getElementById('canvasHint').textContent = 'แตะบนภาพเพื่อระบุตำแหน่งของคุณ';
     setMode('user');
+    applyIncomingPinIfAvailable(state.canvasW, state.canvasH);
     drawCanvas();
     setStep(2);
   } else {
@@ -1141,6 +1221,7 @@ function reloadRadarImage() {
   state = {
     step: 1,
     radarImg: null,
+    isLocalFile: false,
     canvasW: 0, canvasH: 0,
     userPt: null,
     arrowStart: null, arrowEnd: null, arrowDrawing: false,
