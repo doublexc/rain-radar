@@ -36,14 +36,31 @@
   .header {
     display: flex;
     align-items: center;
+    justify-content: space-between;
     gap: 10px;
     padding: 16px 18px 12px;
     border-bottom: 1px solid var(--border);
     background: var(--surface);
   }
+  .header-title-wrap {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
   .header-icon { font-size: 26px; }
   .header-title { font-size: 20px; font-weight: 800; color: var(--accent); line-height: 1.1; }
   .header-sub { font-size: 11px; color: var(--text-dim); }
+  .header-back-link {
+    text-decoration: none;
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--accent);
+    border: 1px solid var(--border);
+    background: var(--surface2);
+    padding: 6px 12px;
+    border-radius: 20px;
+    white-space: nowrap;
+  }
 
   /* ===== STEPS ===== */
   .steps {
@@ -109,6 +126,9 @@
     padding: 16px;
     margin-bottom: 14px;
   }
+  .cal-card {
+    margin-bottom: 20px;
+  }
 
   .card-title {
     font-size: 15px;
@@ -118,6 +138,9 @@
     align-items: center;
     gap: 8px;
   }
+  .cal-card-title {
+    font-size: 13px;
+  }
   .card-title .badge {
     font-size: 11px;
     background: rgba(0,212,255,.15);
@@ -125,6 +148,21 @@
     padding: 2px 8px;
     border-radius: 10px;
     font-weight: 600;
+  }
+
+  /* ===== MANUAL CALIBRATION ===== */
+  .cal-row {
+    display: flex;
+    gap: 8px;
+  }
+  .cal-input {
+    width: 100%;
+    min-width: 0;
+    padding: 10px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: var(--surface2);
+    color: var(--text);
   }
 
   /* ===== INSTRUCTION BOX ===== */
@@ -139,6 +177,8 @@
     margin-bottom: 14px;
   }
   .instruction strong { color: var(--accent); }
+  .instruction-flush { margin-bottom: 0; }
+  .instruction-note { color: var(--text-dim); }
 
   /* ===== BIG BUTTON ===== */
   .btn {
@@ -181,6 +221,11 @@
     font-size: 13px;
     padding: 10px;
   }
+  .btn-cal-apply {
+    width: auto;
+    padding: 0 16px;
+    flex-shrink: 0;
+  }
 
   /* ===== CANVAS WRAPPER ===== */
   .canvas-wrap {
@@ -192,7 +237,20 @@
     background: #05080f;
     touch-action: none;
   }
+  .radar-bg-img {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: auto;
+    z-index: 1;
+    pointer-events: none;
+    display: none;
+  }
   .canvas-wrap canvas {
+    position: relative;
+    z-index: 2;
+    background: transparent;
     display: block;
     width: 100%;
     height: auto;
@@ -225,6 +283,15 @@
   .dot-legend .dot {
     width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0;
   }
+  .dot-legend .dot-user { background: #00d4ff; }
+  .dot-legend .dot-old { background: #f87171; }
+  .dot-legend .dot-new { background: #22c55e; }
+  .dot-legend .dot-dir {
+    background: #eab308;
+    border-radius: 2px;
+    width: 20px;
+    height: 4px;
+  }
 
   /* ===== COLOR PICKER ===== */
   .color-picker {
@@ -252,6 +319,13 @@
     width: 28px; height: 28px;
     border-radius: 50%;
   }
+  .color-btn .circle-green { background: radial-gradient(circle, #4ade80, #16a34a); }
+  .color-btn .circle-yellow { background: radial-gradient(circle, #fde047, #ca8a04); }
+  .color-btn .circle-red { background: radial-gradient(circle, #f87171, #b91c1c); }
+  .color-sub { font-size: 10px; font-weight: 400; }
+  .color-sub.sub-green { color: #86efac; }
+  .color-sub.sub-yellow { color: #fef08a; }
+  .color-sub.sub-red { color: #fca5a5; }
   .color-btn.green-btn { background: rgba(34,197,94,.1); color: var(--green); }
   .color-btn.yellow-btn { background: rgba(234,179,8,.1); color: var(--yellow); }
   .color-btn.red-btn { background: rgba(239,68,68,.1); color: var(--red); }
@@ -277,6 +351,11 @@
     background: radial-gradient(ellipse at 50% 0%, rgba(0,212,255,.1) 0%, transparent 70%);
     pointer-events: none;
   }
+  .result-heading {
+    font-size: 13px;
+    color: var(--text-dim);
+    margin-bottom: 8px;
+  }
   .result-percent {
     font-size: 64px;
     font-weight: 800;
@@ -296,6 +375,7 @@
     font-weight: 700;
     color: var(--accent);
   }
+  .result-time-icon { font-size: 40px; }
   .result-time-label { font-size: 12px; color: var(--text-dim); margin-top: 4px; }
 
   .result-breakdown {
@@ -304,6 +384,12 @@
     padding: 12px;
     margin-top: 14px;
     text-align: left;
+  }
+  .breakdown-title {
+    font-size: 11px;
+    color: var(--text-dim);
+    margin-bottom: 6px;
+    font-weight: 700;
   }
   .breakdown-row {
     display: flex;
@@ -341,7 +427,7 @@
   }
   @keyframes spin { to { transform: rotate(360deg); } }
 
-  /* ===== ERROR ===== */
+  /* ===== ERROR & ALERTS ===== */
   .error-box {
     background: rgba(239,68,68,.1);
     border: 1px solid rgba(239,68,68,.3);
@@ -350,6 +436,30 @@
     font-size: 13px;
     color: #fca5a5;
     margin-bottom: 12px;
+  }
+  .alert-box {
+    padding: 10px 12px;
+    border-radius: 10px;
+    font-size: 13px;
+    line-height: 1.5;
+    margin-top: 10px;
+  }
+  .alert-warn {
+    background: rgba(239, 68, 68, 0.14);
+    border: 1px solid rgba(239, 68, 68, 0.4);
+    color: #fca5a5;
+  }
+  .file-upload-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    cursor: pointer;
+    background: rgba(0, 212, 255, .1);
+    border: 1px solid rgba(0, 212, 255, .3);
+    border-radius: 8px;
+    padding: 10px 14px;
+    font-size: 13px;
+    color: var(--accent);
   }
 
   /* ===== HIDDEN ===== */
@@ -384,8 +494,8 @@
 <body>
 
 <!-- HEADER -->
-<div class="header" style="display: flex; justify-content: space-between; align-items: center;">
-  <div style="display: flex; align-items: center; gap: 10px;">
+<div class="header">
+  <div class="header-title-wrap">
     <div class="header-icon">🌧️</div>
     <div>
       <div class="header-title">ฝนมาหรือยัง?</div>
@@ -393,16 +503,7 @@
     </div>
   </div>
   
-  <a href="index.html" style="
-    text-decoration: none;
-    font-size: 12px;
-    font-weight: 700;
-    color: var(--accent);
-    border: 1px solid var(--border);
-    background: var(--surface2);
-    padding: 6px 12px;
-    border-radius: 20px;
-  ">
+  <a href="index.html" class="header-back-link">
     &larr; หน้ารัศมี GPS
   </a>
 </div>
@@ -459,31 +560,32 @@
       <div id="modeLabel" class="mode-badge mode-user">📍 แตะจุดที่คุณอยู่</div>
 
       <div class="dot-legend" id="legendBox">
-        <span><span class="dot" style="background:#00d4ff"></span>ตำแหน่งคุณ</span>
-        <span id="leg-old" style="display:none"><span class="dot" style="background:#f87171"></span>ฝน (เฟรมเก่า)</span>
-        <span id="leg-new" style="display:none"><span class="dot" style="background:#22c55e"></span>ฝน (เฟรมใหม่)</span>
-        <span id="leg-dir" style="display:none"><span class="dot" style="background:#eab308; border-radius:2px; width:20px; height:4px; border-radius:2px"></span>ทิศเคลื่อนที่</span>
+        <span><span class="dot dot-user"></span>ตำแหน่งคุณ</span>
+        <span id="leg-old" class="hidden"><span class="dot dot-old"></span>ฝน (เฟรมเก่า)</span>
+        <span id="leg-new" class="hidden"><span class="dot dot-new"></span>ฝน (เฟรมใหม่)</span>
+        <span id="leg-dir" class="hidden"><span class="dot dot-dir"></span>ทิศเคลื่อนที่</span>
       </div>
 
-      <div class="canvas-wrap" id="canvasWrap" style="position: relative;">
-        <img id="radarBgImg" style="position: absolute; top:0; left:0; width:100%; height:auto; z-index: 1; pointer-events: none; display: none;">
-        <canvas id="radarCanvas" style="position: relative; z-index: 2; background: transparent;"></canvas>
+      <div class="canvas-wrap" id="canvasWrap">
+        <img id="radarBgImg" class="radar-bg-img" alt="ภาพเรดาร์">
+        <canvas id="radarCanvas"></canvas>
       </div>
       <div class="canvas-hint" id="canvasHint">แตะบนภาพเพื่อระบุตำแหน่งของคุณ</div>
 
       <div class="divider"></div>
 
       <!-- Manual Calibration -->
-      <div class="card" style="margin-bottom: 20px;">
-        <div class="card-title" style="font-size: 13px;">⌨️ ป้อนพิกัด (Pixel) <span class="badge">Calibrate</span></div>
-        <div style="display: flex; gap: 8px;">
-          <input type="number" id="calX" placeholder="X" style="width: 100%; padding: 10px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface2); color: var(--text);">
-          <input type="number" id="calY" placeholder="Y" style="width: 100%; padding: 10px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface2); color: var(--text);">
-          <button class="btn btn-primary" onclick="applyManualCalibration()" style="width: auto; padding: 0 16px;">ย้าย</button>
+      <div class="card cal-card">
+        <div class="card-title cal-card-title">⌨️ ป้อนพิกัด (Pixel) <span class="badge">Calibrate</span></div>
+        <div class="cal-row">
+          <input type="number" id="calX" class="cal-input" placeholder="X" oninput="hideCalAlert()">
+          <input type="number" id="calY" class="cal-input" placeholder="Y" oninput="hideCalAlert()">
+          <button class="btn btn-primary btn-cal-apply" onclick="applyManualCalibration()">ย้าย</button>
         </div>
+        <div id="calAlertBox" class="alert-box alert-warn hidden" role="alert"></div>
       </div>
 
-      <div id="stepInstruction" class="instruction" style="margin-bottom:0">
+      <div id="stepInstruction" class="instruction instruction-flush">
         👆 <strong>ขั้นตอน 2:</strong> แตะบนภาพเรดาร์ที่ตำแหน่งบ้าน / ที่ทำงาน / จุดที่คุณต้องการตรวจ
       </div>
     </div>
@@ -520,19 +622,19 @@
       </div>
       <div class="color-picker">
         <button class="btn color-btn green-btn" onclick="selectColor('green', this)">
-          <span class="circle" style="background:radial-gradient(circle, #4ade80, #16a34a)"></span>
+          <span class="circle circle-green"></span>
           <span>เขียว</span>
-          <span style="font-size:10px;font-weight:400;color:#86efac">ฝนเบา</span>
+          <span class="color-sub sub-green">ฝนเบา</span>
         </button>
         <button class="btn color-btn yellow-btn" onclick="selectColor('yellow', this)">
-          <span class="circle" style="background:radial-gradient(circle, #fde047, #ca8a04)"></span>
+          <span class="circle circle-yellow"></span>
           <span>เหลือง</span>
-          <span style="font-size:10px;font-weight:400;color:#fef08a">ฝนปานกลาง</span>
+          <span class="color-sub sub-yellow">ฝนปานกลาง</span>
         </button>
         <button class="btn color-btn red-btn" onclick="selectColor('red', this)">
-          <span class="circle" style="background:radial-gradient(circle, #f87171, #b91c1c)"></span>
+          <span class="circle circle-red"></span>
           <span>แดง</span>
-          <span style="font-size:10px;font-weight:400;color:#fca5a5">ฝนหนัก</span>
+          <span class="color-sub sub-red">ฝนหนัก</span>
         </button>
       </div>
       <button class="btn btn-primary" id="calcBtn" disabled onclick="calculate()">
@@ -544,7 +646,7 @@
   <!-- ======== STEP 6: RESULT ======== -->
   <div id="sec-6" class="hidden">
     <div class="result-card" id="resultCard">
-      <div style="font-size:13px;color:var(--text-dim);margin-bottom:8px">โอกาสที่ฝนจะตกถึงคุณ</div>
+      <div class="result-heading">โอกาสที่ฝนจะตกถึงคุณ</div>
       <div class="result-percent" id="resultPercent">–</div>
       <div class="result-label" id="resultLabel">–</div>
       <div class="result-time" id="resultTime">–</div>
@@ -595,6 +697,20 @@ const RADAR_SOURCES = [
 
 const RADAR_TIME_SPAN = 50; // minutes across all frames
 let currentSourceIndex = 0;
+
+function showCalAlert(msg) {
+  const box = document.getElementById('calAlertBox');
+  if (!box) return;
+  box.textContent = msg;
+  box.classList.remove('hidden');
+}
+
+function hideCalAlert() {
+  const box = document.getElementById('calAlertBox');
+  if (!box) return;
+  box.textContent = '';
+  box.classList.add('hidden');
+}
 
 function getCalibration() {
   const imgW = state.canvasW || BASE_WIDTH;
@@ -874,11 +990,9 @@ function showLoadError() {
   eb.innerHTML = `
     ⚠️ ไม่สามารถดึงภาพเรดาร์สดได้ขณะนี้<br><br>
     <strong>วิธีแก้ไข:</strong> คุณสามารถบันทึกภาพเรดาร์ล่าสุดจากเว็บอื่น แล้วอัปโหลดไฟล์ด้านล่างได้เลยครับ<br><br>
-    <label style="display:inline-flex;align-items:center;gap:8px;cursor:pointer;
-      background:rgba(0,212,255,.1);border:1px solid rgba(0,212,255,.3);
-      border-radius:8px;padding:10px 14px;font-size:13px;color:var(--accent)">
+    <label class="file-upload-btn">
       📁 อัปโหลด GIF เรดาร์จากเครื่อง
-      <input type="file" accept="image/gif,image/*" style="display:none" onchange="loadFromFile(this)">
+      <input type="file" accept="image/gif,image/*" class="hidden" onchange="loadFromFile(this)">
     </label>
   `;
 }
@@ -952,6 +1066,7 @@ function initCanvas(img) {
     
     const pos = getPos(e);
     if (state.step === 2) {
+      hideCalAlert();
       state.userPt = pos;
       document.getElementById('calX').value = Math.round(pos.x);
       document.getElementById('calY').value = Math.round(pos.y);
@@ -969,7 +1084,7 @@ function initCanvas(img) {
       if (state.rainPhase === 'old') {
         state.oldRain = pos;
         drawCanvas();
-        document.getElementById('leg-old').style.display = 'flex';
+        document.getElementById('leg-old').classList.remove('hidden');
         state.rainPhase = 'new';
         document.getElementById('stepInstruction').innerHTML =
           '🟢 <strong>จุด B (เฟรมใหม่):</strong> แตะตำแหน่งของก้อนฝน<strong>เดียวกัน</strong>ในเฟรมล่าสุด (ปัจจุบัน)';
@@ -977,7 +1092,7 @@ function initCanvas(img) {
       } else {
         state.newRain = pos;
         drawCanvas();
-        document.getElementById('leg-new').style.display = 'flex';
+        document.getElementById('leg-new').classList.remove('hidden');
         document.getElementById('confirmRainBtn').disabled = false;
         document.getElementById('stepInstruction').innerHTML =
           '✅ ระบุครบแล้ว — กด <strong>"ยืนยัน"</strong> เพื่อคำนวณความเร็วฝน';
@@ -999,7 +1114,7 @@ function initCanvas(img) {
       state.arrowDrawing = false;
       if (state.arrowEnd) {
         document.getElementById('arrowControls').classList.remove('hidden');
-        document.getElementById('leg-dir').style.display = 'flex';
+        document.getElementById('leg-dir').classList.remove('hidden');
         document.getElementById('stepInstruction').innerHTML =
           '↗️ ทิศทางที่คุณลาก — ถ้าถูกต้องแล้วกด <strong>"ยืนยัน"</strong>';
       }
@@ -1109,6 +1224,7 @@ function setMode(mode) {
 
 function confirmUser() {
   if (!state.userPt) return;
+  hideCalAlert();
   document.getElementById('confirmUserBtn').classList.add('hidden');
   setStep(3);
   setMode('dir');
@@ -1124,7 +1240,7 @@ function confirmDirection() {
   setMode('old');
   document.getElementById('rainPtControls').classList.remove('hidden');
   document.getElementById('stepInstruction').innerHTML =
-    '🔴 <strong>ขั้นตอน 4 — จุด A (เฟรมเก่า):</strong> ดูเฟรมแรกสุดของ GIF แล้วแตะตำแหน่งของก้อนฝนที่ต้องการติดตาม<br><small style="color:var(--text-dim)">เฟรมแรก = ~50 นาทีที่แล้ว</small>';
+    '🔴 <strong>ขั้นตอน 4 — จุด A (เฟรมเก่า):</strong> ดูเฟรมแรกสุดของ GIF แล้วแตะตำแหน่งของก้อนฝนที่ต้องการติดตาม<br><small class="instruction-note">เฟรมแรก = ~50 นาทีที่แล้ว</small>';
   document.getElementById('canvasHint').textContent = 'แตะ 2 จุด: เฟรมเก่า (A) และเฟรมใหม่ (B)';
   state.rainPhase = 'old';
 }
@@ -1133,7 +1249,7 @@ function resetDirection() {
   state.arrowStart = null;
   state.arrowEnd = null;
   document.getElementById('arrowControls').classList.add('hidden');
-  document.getElementById('leg-dir').style.display = 'none';
+  document.getElementById('leg-dir').classList.add('hidden');
   drawCanvas();
 }
 
@@ -1150,8 +1266,8 @@ function resetRainPoints() {
   state.newRain = null;
   state.rainPhase = 'old';
   document.getElementById('confirmRainBtn').disabled = true;
-  document.getElementById('leg-old').style.display = 'none';
-  document.getElementById('leg-new').style.display = 'none';
+  document.getElementById('leg-old').classList.add('hidden');
+  document.getElementById('leg-new').classList.add('hidden');
   setMode('old');
   document.getElementById('stepInstruction').innerHTML =
     '🔴 <strong>ขั้นตอน 4 — จุด A (เฟรมเก่า):</strong> แตะตำแหน่งก้อนฝนในเฟรมแรกสุด';
@@ -1167,13 +1283,17 @@ function selectColor(color, btn) {
 }
 
 function applyManualCalibration() {
+  hideCalAlert();
   const x = parseFloat(document.getElementById('calX').value);
   const y = parseFloat(document.getElementById('calY').value);
-  if (!Number.isFinite(x) || !Number.isFinite(y)) return;
+  if (!Number.isFinite(x) || !Number.isFinite(y)) {
+    showCalAlert('กรุณากรอกค่า X และ Y ให้ครบ');
+    return;
+  }
 
   if (state.canvasW > 0 && state.canvasH > 0) {
     if (x < 0 || x > state.canvasW || y < 0 || y > state.canvasH) {
-      alert(`ค่าพิกัดอยู่นอกขอบเขตภาพ (X: 0–${state.canvasW}, Y: 0–${state.canvasH})`);
+      showCalAlert(`ค่าพิกัดอยู่นอกขอบเขตภาพ (X: 0–${state.canvasW}, Y: 0–${state.canvasH})`);
       return;
     }
   }
@@ -1288,7 +1408,7 @@ function showResult(prob, arrivalTime, meta) {
     t.textContent = '> 2 ชั่วโมง';
     tl.textContent = 'หรือไม่ถึงเลย';
   } else {
-    t.innerHTML = `<span style="font-size:40px">⏱</span> ~${meta.arrivalTime} นาที`;
+    t.innerHTML = `<span class="result-time-icon">⏱</span> ~${meta.arrivalTime} นาที`;
     tl.textContent = 'เวลาคาดว่าฝนจะถึง';
   }
 
@@ -1302,7 +1422,7 @@ function showResult(prob, arrivalTime, meta) {
   ];
 
   document.getElementById('resultBreakdown').innerHTML =
-    '<div style="font-size:11px;color:var(--text-dim);margin-bottom:6px;font-weight:700">รายละเอียดการคำนวณ</div>' +
+    '<div class="breakdown-title">รายละเอียดการคำนวณ</div>' +
     rows.map(([k, v]) =>
       `<div class="breakdown-row"><span>${k}</span><span>${v}</span></div>`
     ).join('');
@@ -1321,6 +1441,7 @@ function restartAll() {
     intensity: null,
   };
 
+  hideCalAlert();
   document.getElementById('sec-6').classList.add('hidden');
   document.getElementById('sec-5').classList.add('hidden');
 
@@ -1329,9 +1450,9 @@ function restartAll() {
     document.getElementById('confirmUserBtn').classList.add('hidden');
     document.getElementById('arrowControls').classList.add('hidden');
     document.getElementById('rainPtControls').classList.add('hidden');
-    document.getElementById('leg-old').style.display = 'none';
-    document.getElementById('leg-new').style.display = 'none';
-    document.getElementById('leg-dir').style.display = 'none';
+    document.getElementById('leg-old').classList.add('hidden');
+    document.getElementById('leg-new').classList.add('hidden');
+    document.getElementById('leg-dir').classList.add('hidden');
     document.getElementById('confirmRainBtn').disabled = true;
     document.getElementById('stepInstruction').innerHTML =
       '👆 <strong>ขั้นตอน 2:</strong> แตะบนภาพเรดาร์ที่ตำแหน่งบ้าน / ที่ทำงาน / จุดที่คุณต้องการตรวจ';
@@ -1363,6 +1484,7 @@ function reloadRadarImage() {
     intensity: null,
   };
 
+  hideCalAlert();
   document.getElementById('sec-canvas').classList.add('hidden');
   document.getElementById('sec-5').classList.add('hidden');
   document.getElementById('sec-6').classList.add('hidden');
@@ -1371,9 +1493,9 @@ function reloadRadarImage() {
   document.getElementById('confirmUserBtn').classList.add('hidden');
   document.getElementById('arrowControls').classList.add('hidden');
   document.getElementById('rainPtControls').classList.add('hidden');
-  document.getElementById('leg-old').style.display = 'none';
-  document.getElementById('leg-new').style.display = 'none';
-  document.getElementById('leg-dir').style.display = 'none';
+  document.getElementById('leg-old').classList.add('hidden');
+  document.getElementById('leg-new').classList.add('hidden');
+  document.getElementById('leg-dir').classList.add('hidden');
   document.getElementById('confirmRainBtn').disabled = true;
   document.getElementById('stepInstruction').innerHTML =
     '👆 <strong>ขั้นตอน 2:</strong> แตะบนภาพเรดาร์ที่ตำแหน่งบ้าน / ที่ทำงาน / จุดที่คุณต้องการตรวจ';

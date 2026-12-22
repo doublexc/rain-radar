@@ -49,6 +49,29 @@
     .header-icon { font-size: 26px; }
     .header-title { font-size: 18px; font-weight: 800; color: var(--accent); line-height: 1.2; }
     .header-sub { font-size: 11px; color: var(--text-dim); }
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .header-pill {
+      text-decoration: none;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--accent);
+      border: 1px solid var(--border);
+      background: var(--surface2);
+      padding: 6px 12px;
+      border-radius: 20px;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      white-space: nowrap;
+    }
+    .view-counter-badge {
+      font-size: 11px;
+      padding: 6px 10px;
+    }
 
     .content {
       flex: 1;
@@ -91,6 +114,10 @@
       flex: 0 0 auto;
       padding: 12px 16px;
     }
+    .btn-cal-apply {
+      flex: 0 0 auto;
+      padding: 8px 16px;
+    }
 
     /* Manual position input */
     .cal-box { margin-top: 12px; background: var(--surface); border: 1px solid var(--border); padding: 12px; border-radius: 10px; }
@@ -117,6 +144,7 @@
     }
     .cal-tab.active { background: var(--accent); border-color: var(--accent); color: #04101e; }
     .cal-row { display: flex; gap: 8px; }
+    .cal-inputs { flex: 1; min-width: 0; }
     .cal-input {
       width: 100%; min-width: 0; padding: 8px; border-radius: 8px;
       border: 1px solid var(--border); background: var(--surface2); color: var(--text);
@@ -146,6 +174,9 @@
       border-width: 2px;
       border-style: solid;
     }
+    .legend-ring.ring-5 { border-color: var(--red); background: rgba(239, 68, 68, 0.2); }
+    .legend-ring.ring-10 { border-color: var(--orange); background: rgba(249, 115, 22, 0.12); }
+    .legend-ring.ring-20 { border-color: var(--yellow); background: rgba(234, 179, 8, 0.08); }
 
     /* Radar Viewport */
     .radar-card {
@@ -288,6 +319,10 @@
       margin-top: 10px;
       min-height: 18px;
     }
+    .hint-meta {
+      color: var(--text-dim);
+      font-size: 11px;
+    }
 
     /* Status & Alerts */
     .alert-box {
@@ -302,6 +337,8 @@
       border: 1px solid rgba(239, 68, 68, 0.4);
       color: #fca5a5;
     }
+
+    .hidden { display: none !important; }
 
     .spinner {
       width: 18px;
@@ -324,35 +361,11 @@
         <div class="header-sub">รัศมีตรวจวัด ~120 กม. (ภาพวน 50 นาทีล่าสุด)</div>
       </div>
     </div>
-    <div style="display: flex; align-items: center; gap: 6px;">
-      <div id="viewCounterBadge" style="
-        font-size: 11px;
-        font-weight: 700;
-        color: var(--accent);
-        border: 1px solid var(--border);
-        background: var(--surface2);
-        padding: 6px 10px;
-        border-radius: 20px;
-        display: inline-flex;
-        align-items: center;
-        gap: 4px;
-        white-space: nowrap;
-      ">
+    <div class="header-actions">
+      <div id="viewCounterBadge" class="header-pill view-counter-badge">
         👤 <span id="viewCountNum">0</span>
       </div>
-      <a id="manualModeLink" href="manual.html" style="
-        text-decoration: none;
-        font-size: 12px;
-        font-weight: 700;
-        color: var(--accent);
-        border: 1px solid var(--border);
-        background: var(--surface2);
-        padding: 6px 12px;
-        border-radius: 20px;
-        display: inline-flex;
-        align-items: center;
-        gap: 4px;
-      ">
+      <a id="manualModeLink" href="manual.html" class="header-pill">
         📐 โหมดคำนวณ &rarr;
       </a>
     </div>
@@ -360,7 +373,7 @@
 
   <div class="content">
 
-    <div id="alertBox" class="alert-box alert-warn"></div>
+    <div id="alertBox" class="alert-box alert-warn" role="alert"></div>
 
     <div class="controls">
       <button class="btn btn-gps" id="gpsBtn" onclick="requestGPS()">
@@ -374,15 +387,15 @@
 
     <div class="legend-bar">
       <div class="legend-item">
-        <div class="legend-ring" style="border-color: var(--red); background: rgba(239,68,68,0.2);"></div>
+        <div class="legend-ring ring-5"></div>
         <span>5 กม.</span>
       </div>
       <div class="legend-item">
-        <div class="legend-ring" style="border-color: var(--orange); background: rgba(249,115,22,0.12);"></div>
+        <div class="legend-ring ring-10"></div>
         <span>10 กม.</span>
       </div>
       <div class="legend-item">
-        <div class="legend-ring" style="border-color: var(--yellow); background: rgba(234,179,8,0.08);"></div>
+        <div class="legend-ring ring-20"></div>
         <span>20 กม.</span>
       </div>
     </div>
@@ -430,15 +443,15 @@
         <button class="cal-tab" id="calTabPixel" onclick="setCalMode('pixel')">Pixel (X, Y)</button>
       </div>
       <div class="cal-row">
-        <div class="cal-row" id="calLatLonGroup" style="flex: 1; min-width: 0;">
+        <div class="cal-row cal-inputs" id="calLatLonGroup">
           <input type="number" step="any" inputmode="decimal" id="calLat" class="cal-input" placeholder="ละติจูด เช่น 13.7056" onkeydown="if(event.key==='Enter')applyManualCalibration()">
           <input type="number" step="any" inputmode="decimal" id="calLon" class="cal-input" placeholder="ลองจิจูด เช่น 100.3547" onkeydown="if(event.key==='Enter')applyManualCalibration()">
         </div>
-        <div class="cal-row" id="calPixelGroup" style="flex: 1; min-width: 0; display: none;">
+        <div class="cal-row cal-inputs hidden" id="calPixelGroup">
           <input type="number" step="1" inputmode="numeric" id="calX" class="cal-input" placeholder="X" onkeydown="if(event.key==='Enter')applyManualCalibration()">
           <input type="number" step="1" inputmode="numeric" id="calY" class="cal-input" placeholder="Y" onkeydown="if(event.key==='Enter')applyManualCalibration()">
         </div>
-        <button class="btn btn-secondary" onclick="applyManualCalibration()" style="flex: 0 0 auto; padding: 8px 16px;">ย้าย</button>
+        <button class="btn btn-secondary btn-cal-apply" onclick="applyManualCalibration()">ย้าย</button>
       </div>
     </div>
 
@@ -590,7 +603,7 @@
       const zoomHint = state.zoom > 1 ? ' • ลากเพื่อเลื่อนภาพ' : '';
       document.getElementById('statusHint').innerHTML =
         `📍 ${labelPrefix}: <strong>Lat ${latLon.lat.toFixed(4)}, Lon ${latLon.lon.toFixed(4)}</strong> ` +
-        `<span style="color: var(--text-dim); font-size: 11px;">(Pixel: X=${Math.round(pos.x)}, Y=${Math.round(pos.y)}${zoomHint})</span>`;
+        `<span class="hint-meta">(Pixel: X=${Math.round(pos.x)}, Y=${Math.round(pos.y)}${zoomHint})</span>`;
 
       if (persist) {
         storageSet(STORAGE_PIN_KEY, JSON.stringify({
@@ -1173,8 +1186,8 @@
       }
 
       calMode = mode;
-      document.getElementById('calLatLonGroup').style.display = (mode === 'latlon') ? 'flex' : 'none';
-      document.getElementById('calPixelGroup').style.display = (mode === 'pixel') ? 'flex' : 'none';
+      document.getElementById('calLatLonGroup').classList.toggle('hidden', mode !== 'latlon');
+      document.getElementById('calPixelGroup').classList.toggle('hidden', mode !== 'pixel');
       document.getElementById('calTabLatLon').classList.toggle('active', mode === 'latlon');
       document.getElementById('calTabPixel').classList.toggle('active', mode === 'pixel');
     }
