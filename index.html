@@ -55,13 +55,10 @@
       gap: 6px;
     }
     .header-pill {
-      text-decoration: none;
-      font-size: 12px;
       font-weight: 700;
       color: var(--accent);
       border: 1px solid var(--border);
       background: var(--surface2);
-      padding: 6px 12px;
       border-radius: 20px;
       display: inline-flex;
       align-items: center;
@@ -71,6 +68,11 @@
     .view-counter-badge {
       font-size: 11px;
       padding: 6px 10px;
+    }
+    .nav-mode-link {
+      text-decoration: none;
+      font-size: 12px;
+      padding: 6px 12px;
     }
 
     .content {
@@ -114,7 +116,7 @@
       flex: 0 0 auto;
       padding: 12px 16px;
     }
-    .btn-cal-apply {
+    .btn-cal-move {
       flex: 0 0 auto;
       padding: 8px 16px;
     }
@@ -144,7 +146,7 @@
     }
     .cal-tab.active { background: var(--accent); border-color: var(--accent); color: #04101e; }
     .cal-row { display: flex; gap: 8px; }
-    .cal-inputs { flex: 1; min-width: 0; }
+    .cal-input-group { flex: 1; min-width: 0; }
     .cal-input {
       width: 100%; min-width: 0; padding: 8px; border-radius: 8px;
       border: 1px solid var(--border); background: var(--surface2); color: var(--text);
@@ -365,7 +367,7 @@
       <div id="viewCounterBadge" class="header-pill view-counter-badge">
         👤 <span id="viewCountNum">0</span>
       </div>
-      <a id="manualModeLink" href="manual.html" class="header-pill">
+      <a id="manualModeLink" href="manual.html" class="header-pill nav-mode-link">
         📐 โหมดคำนวณ &rarr;
       </a>
     </div>
@@ -443,15 +445,15 @@
         <button class="cal-tab" id="calTabPixel" onclick="setCalMode('pixel')">Pixel (X, Y)</button>
       </div>
       <div class="cal-row">
-        <div class="cal-row cal-inputs" id="calLatLonGroup">
+        <div class="cal-row cal-input-group" id="calLatLonGroup">
           <input type="number" step="any" inputmode="decimal" id="calLat" class="cal-input" placeholder="ละติจูด เช่น 13.7056" onkeydown="if(event.key==='Enter')applyManualCalibration()">
           <input type="number" step="any" inputmode="decimal" id="calLon" class="cal-input" placeholder="ลองจิจูด เช่น 100.3547" onkeydown="if(event.key==='Enter')applyManualCalibration()">
         </div>
-        <div class="cal-row cal-inputs hidden" id="calPixelGroup">
+        <div class="cal-row cal-input-group hidden" id="calPixelGroup">
           <input type="number" step="1" inputmode="numeric" id="calX" class="cal-input" placeholder="X" onkeydown="if(event.key==='Enter')applyManualCalibration()">
           <input type="number" step="1" inputmode="numeric" id="calY" class="cal-input" placeholder="Y" onkeydown="if(event.key==='Enter')applyManualCalibration()">
         </div>
-        <button class="btn btn-secondary btn-cal-apply" onclick="applyManualCalibration()">ย้าย</button>
+        <button class="btn btn-secondary btn-cal-move" onclick="applyManualCalibration()">ย้าย</button>
       </div>
     </div>
 
@@ -611,9 +613,6 @@
           y: pos.y,
           lat: latLon.lat,
           lon: latLon.lon,
-          imgWidth: state.imgWidth,
-          imgHeight: state.imgHeight,
-          source: 'index',
           savedAt: Date.now()
         }));
       }
@@ -625,30 +624,22 @@
       try {
         const saved = JSON.parse(raw);
         if (!saved || typeof saved !== 'object') return;
-        const label = saved.source === 'manual'
-          ? 'พิกัดที่บันทึกไว้ (จากโหมดคำนวณ)'
-          : 'พิกัดที่บันทึกไว้';
 
         if (Number.isFinite(saved.lat) && Number.isFinite(saved.lon)) {
           const pos = latLonToPixel(saved.lat, saved.lon);
           if (isWithinRadarRange(pos)) {
-            applyUserPin(pos, { lat: saved.lat, lon: saved.lon }, label, false);
+            applyUserPin(pos, { lat: saved.lat, lon: saved.lon }, 'พิกัดที่บันทึกไว้', false);
           }
           return;
         }
 
-        // Fallback กรณีมีเฉพาะพิกัด Pixel (x, y) ใน localStorage
         if (Number.isFinite(saved.x) && Number.isFinite(saved.y)) {
-          const sx = (Number.isFinite(saved.imgWidth) && saved.imgWidth > 0)
-            ? (state.imgWidth / saved.imgWidth)
-            : 1;
-          const sy = (Number.isFinite(saved.imgHeight) && saved.imgHeight > 0)
-            ? (state.imgHeight / saved.imgHeight)
-            : 1;
+          const sx = (Number.isFinite(saved.imgWidth) && saved.imgWidth > 0) ? (state.imgWidth / saved.imgWidth) : 1;
+          const sy = (Number.isFinite(saved.imgHeight) && saved.imgHeight > 0) ? (state.imgHeight / saved.imgHeight) : 1;
           const pos = { x: saved.x * sx, y: saved.y * sy };
           if (isWithinRadarRange(pos)) {
             const latLon = pixelToLatLon(pos.x, pos.y);
-            applyUserPin(pos, latLon, label, false);
+            applyUserPin(pos, latLon, 'พิกัดที่บันทึกไว้', false);
           }
         }
       } catch (e) {}
@@ -794,7 +785,6 @@
       setupCanvasEvents();
     });
 
-    // ซิงก์หมุดล่าสุดเมื่อผู้ใช้กดย้อนกลับ (bfcache) จาก manual.html
     window.addEventListener('pageshow', (e) => {
       if (e.persisted) {
         restoreSavedPin();

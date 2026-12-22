@@ -126,9 +126,7 @@
     padding: 16px;
     margin-bottom: 14px;
   }
-  .cal-card {
-    margin-bottom: 20px;
-  }
+  .cal-card { margin-bottom: 20px; }
 
   .card-title {
     font-size: 15px;
@@ -138,9 +136,7 @@
     align-items: center;
     gap: 8px;
   }
-  .cal-card-title {
-    font-size: 13px;
-  }
+  .cal-card-title { font-size: 13px; }
   .card-title .badge {
     font-size: 11px;
     background: rgba(0,212,255,.15);
@@ -150,11 +146,7 @@
     font-weight: 600;
   }
 
-  /* ===== MANUAL CALIBRATION ===== */
-  .cal-row {
-    display: flex;
-    gap: 8px;
-  }
+  .cal-row { display: flex; gap: 8px; }
   .cal-input {
     width: 100%;
     min-width: 0;
@@ -163,6 +155,7 @@
     border: 1px solid var(--border);
     background: var(--surface2);
     color: var(--text);
+    font-family: 'Sarabun', sans-serif;
   }
 
   /* ===== INSTRUCTION BOX ===== */
@@ -176,8 +169,8 @@
     color: #a0c4d8;
     margin-bottom: 14px;
   }
-  .instruction strong { color: var(--accent); }
   .instruction-flush { margin-bottom: 0; }
+  .instruction strong { color: var(--accent); }
   .instruction-note { color: var(--text-dim); }
 
   /* ===== BIG BUTTON ===== */
@@ -221,7 +214,7 @@
     font-size: 13px;
     padding: 10px;
   }
-  .btn-cal-apply {
+  .btn-cal-move {
     width: auto;
     padding: 0 16px;
     flex-shrink: 0;
@@ -245,15 +238,17 @@
     height: auto;
     z-index: 1;
     pointer-events: none;
-    display: none;
+    display: block;
   }
   .canvas-wrap canvas {
-    position: relative;
-    z-index: 2;
-    background: transparent;
     display: block;
     width: 100%;
     height: auto;
+  }
+  .canvas-wrap .radar-canvas {
+    position: relative;
+    z-index: 2;
+    background: transparent;
   }
 
   /* ===== MODE INDICATOR ===== */
@@ -319,13 +314,13 @@
     width: 28px; height: 28px;
     border-radius: 50%;
   }
-  .color-btn .circle-green { background: radial-gradient(circle, #4ade80, #16a34a); }
-  .color-btn .circle-yellow { background: radial-gradient(circle, #fde047, #ca8a04); }
-  .color-btn .circle-red { background: radial-gradient(circle, #f87171, #b91c1c); }
+  .circle-green { background: radial-gradient(circle, #4ade80, #16a34a); }
+  .circle-yellow { background: radial-gradient(circle, #fde047, #ca8a04); }
+  .circle-red { background: radial-gradient(circle, #f87171, #b91c1c); }
   .color-sub { font-size: 10px; font-weight: 400; }
-  .color-sub.sub-green { color: #86efac; }
-  .color-sub.sub-yellow { color: #fef08a; }
-  .color-sub.sub-red { color: #fca5a5; }
+  .color-sub-green { color: #86efac; }
+  .color-sub-yellow { color: #fef08a; }
+  .color-sub-red { color: #fca5a5; }
   .color-btn.green-btn { background: rgba(34,197,94,.1); color: var(--green); }
   .color-btn.yellow-btn { background: rgba(234,179,8,.1); color: var(--yellow); }
   .color-btn.red-btn { background: rgba(239,68,68,.1); color: var(--red); }
@@ -440,22 +435,22 @@
   .alert-box {
     padding: 10px 12px;
     border-radius: 10px;
-    font-size: 13px;
+    font-size: 12px;
     line-height: 1.5;
     margin-top: 10px;
   }
   .alert-warn {
-    background: rgba(239, 68, 68, 0.14);
+    background: rgba(239, 68, 68, 0.15);
     border: 1px solid rgba(239, 68, 68, 0.4);
     color: #fca5a5;
   }
-  .file-upload-btn {
+  .file-upload-label {
     display: inline-flex;
     align-items: center;
     gap: 8px;
     cursor: pointer;
-    background: rgba(0, 212, 255, .1);
-    border: 1px solid rgba(0, 212, 255, .3);
+    background: rgba(0,212,255,.1);
+    border: 1px solid rgba(0,212,255,.3);
     border-radius: 8px;
     padding: 10px 14px;
     font-size: 13px;
@@ -567,8 +562,8 @@
       </div>
 
       <div class="canvas-wrap" id="canvasWrap">
-        <img id="radarBgImg" class="radar-bg-img" alt="ภาพเรดาร์">
-        <canvas id="radarCanvas"></canvas>
+        <img id="radarBgImg" class="radar-bg-img hidden" alt="ภาพเรดาร์พื้นหลัง">
+        <canvas id="radarCanvas" class="radar-canvas"></canvas>
       </div>
       <div class="canvas-hint" id="canvasHint">แตะบนภาพเพื่อระบุตำแหน่งของคุณ</div>
 
@@ -580,7 +575,7 @@
         <div class="cal-row">
           <input type="number" id="calX" class="cal-input" placeholder="X" oninput="hideCalAlert()">
           <input type="number" id="calY" class="cal-input" placeholder="Y" oninput="hideCalAlert()">
-          <button class="btn btn-primary btn-cal-apply" onclick="applyManualCalibration()">ย้าย</button>
+          <button class="btn btn-primary btn-cal-move" onclick="applyManualCalibration()">ย้าย</button>
         </div>
         <div id="calAlertBox" class="alert-box alert-warn hidden" role="alert"></div>
       </div>
@@ -624,17 +619,17 @@
         <button class="btn color-btn green-btn" onclick="selectColor('green', this)">
           <span class="circle circle-green"></span>
           <span>เขียว</span>
-          <span class="color-sub sub-green">ฝนเบา</span>
+          <span class="color-sub color-sub-green">ฝนเบา</span>
         </button>
         <button class="btn color-btn yellow-btn" onclick="selectColor('yellow', this)">
           <span class="circle circle-yellow"></span>
           <span>เหลือง</span>
-          <span class="color-sub sub-yellow">ฝนปานกลาง</span>
+          <span class="color-sub color-sub-yellow">ฝนปานกลาง</span>
         </button>
         <button class="btn color-btn red-btn" onclick="selectColor('red', this)">
           <span class="circle circle-red"></span>
           <span>แดง</span>
-          <span class="color-sub sub-red">ฝนหนัก</span>
+          <span class="color-sub color-sub-red">ฝนหนัก</span>
         </button>
       </div>
       <button class="btn btn-primary" id="calcBtn" disabled onclick="calculate()">
@@ -698,20 +693,6 @@ const RADAR_SOURCES = [
 const RADAR_TIME_SPAN = 50; // minutes across all frames
 let currentSourceIndex = 0;
 
-function showCalAlert(msg) {
-  const box = document.getElementById('calAlertBox');
-  if (!box) return;
-  box.textContent = msg;
-  box.classList.remove('hidden');
-}
-
-function hideCalAlert() {
-  const box = document.getElementById('calAlertBox');
-  if (!box) return;
-  box.textContent = '';
-  box.classList.add('hidden');
-}
-
 function getCalibration() {
   const imgW = state.canvasW || BASE_WIDTH;
   const imgH = state.canvasH || BASE_HEIGHT;
@@ -763,6 +744,20 @@ function isWithinRadarRange(pos) {
     (pos.y - cal.centerY) * cal.kmPerPxY
   );
   return distKm <= RADAR_MAX_KM;
+}
+
+function showCalAlert(msg) {
+  const box = document.getElementById('calAlertBox');
+  if (!box) return;
+  box.textContent = msg;
+  box.classList.remove('hidden');
+}
+
+function hideCalAlert() {
+  const box = document.getElementById('calAlertBox');
+  if (!box) return;
+  box.textContent = '';
+  box.classList.add('hidden');
 }
 
 function savePinToStorage(pos) {
@@ -874,6 +869,7 @@ function applyIncomingPinIfAvailable(imgWidth, imgHeight) {
 
   if (px < 0 || py < 0 || px > imgWidth || py > imgHeight) return false;
 
+  hideCalAlert();
   state.userPt = { x: px, y: py };
   document.getElementById('calX').value = Math.round(px);
   document.getElementById('calY').value = Math.round(py);
@@ -990,7 +986,7 @@ function showLoadError() {
   eb.innerHTML = `
     ⚠️ ไม่สามารถดึงภาพเรดาร์สดได้ขณะนี้<br><br>
     <strong>วิธีแก้ไข:</strong> คุณสามารถบันทึกภาพเรดาร์ล่าสุดจากเว็บอื่น แล้วอัปโหลดไฟล์ด้านล่างได้เลยครับ<br><br>
-    <label class="file-upload-btn">
+    <label class="file-upload-label">
       📁 อัปโหลด GIF เรดาร์จากเครื่อง
       <input type="file" accept="image/gif,image/*" class="hidden" onchange="loadFromFile(this)">
     </label>
@@ -1028,11 +1024,9 @@ function initCanvas(img) {
 
   canvas.width = img.naturalWidth;
   canvas.height = img.naturalHeight;
-  canvas.style.width = '100%';
-  canvas.style.height = 'auto';
 
   bgImg.src = img.src;
-  bgImg.style.display = 'block';
+  bgImg.classList.remove('hidden');
 
   state.canvasW = img.naturalWidth;
   state.canvasH = img.naturalHeight;
@@ -1287,13 +1281,13 @@ function applyManualCalibration() {
   const x = parseFloat(document.getElementById('calX').value);
   const y = parseFloat(document.getElementById('calY').value);
   if (!Number.isFinite(x) || !Number.isFinite(y)) {
-    showCalAlert('กรุณากรอกค่า X และ Y ให้ครบ');
+    showCalAlert('⚠️ กรุณากรอกค่าพิกัด X และ Y ให้ครบถ้วน');
     return;
   }
 
   if (state.canvasW > 0 && state.canvasH > 0) {
     if (x < 0 || x > state.canvasW || y < 0 || y > state.canvasH) {
-      showCalAlert(`ค่าพิกัดอยู่นอกขอบเขตภาพ (X: 0–${state.canvasW}, Y: 0–${state.canvasH})`);
+      showCalAlert(`⚠️ ค่าพิกัดอยู่นอกขอบเขตภาพ (กรุณาระบุ X: 0–${state.canvasW}, Y: 0–${state.canvasH})`);
       return;
     }
   }
@@ -1509,7 +1503,7 @@ function reloadRadarImage() {
 
   const bgImg = document.getElementById('radarBgImg');
   if (bgImg) {
-    bgImg.style.display = 'none';
+    bgImg.classList.add('hidden');
     bgImg.removeAttribute('src');
   }
 
