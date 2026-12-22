@@ -598,6 +598,9 @@
           y: pos.y,
           lat: latLon.lat,
           lon: latLon.lon,
+          imgWidth: state.imgWidth,
+          imgHeight: state.imgHeight,
+          source: 'index',
           savedAt: Date.now()
         }));
       }
@@ -609,22 +612,30 @@
       try {
         const saved = JSON.parse(raw);
         if (!saved || typeof saved !== 'object') return;
+        const label = saved.source === 'manual'
+          ? 'พิกัดที่บันทึกไว้ (จากโหมดคำนวณ)'
+          : 'พิกัดที่บันทึกไว้';
 
         if (Number.isFinite(saved.lat) && Number.isFinite(saved.lon)) {
           const pos = latLonToPixel(saved.lat, saved.lon);
           if (isWithinRadarRange(pos)) {
-            applyUserPin(pos, { lat: saved.lat, lon: saved.lon }, 'พิกัดที่บันทึกไว้', false);
+            applyUserPin(pos, { lat: saved.lat, lon: saved.lon }, label, false);
           }
           return;
         }
 
+        // Fallback กรณีมีเฉพาะพิกัด Pixel (x, y) ใน localStorage
         if (Number.isFinite(saved.x) && Number.isFinite(saved.y)) {
-          const sx = (Number.isFinite(saved.imgWidth) && saved.imgWidth > 0) ? (state.imgWidth / saved.imgWidth) : 1;
-          const sy = (Number.isFinite(saved.imgHeight) && saved.imgHeight > 0) ? (state.imgHeight / saved.imgHeight) : 1;
+          const sx = (Number.isFinite(saved.imgWidth) && saved.imgWidth > 0)
+            ? (state.imgWidth / saved.imgWidth)
+            : 1;
+          const sy = (Number.isFinite(saved.imgHeight) && saved.imgHeight > 0)
+            ? (state.imgHeight / saved.imgHeight)
+            : 1;
           const pos = { x: saved.x * sx, y: saved.y * sy };
           if (isWithinRadarRange(pos)) {
             const latLon = pixelToLatLon(pos.x, pos.y);
-            applyUserPin(pos, latLon, 'พิกัดที่บันทึกไว้', false);
+            applyUserPin(pos, latLon, label, false);
           }
         }
       } catch (e) {}
@@ -770,14 +781,9 @@
       setupCanvasEvents();
     });
 
+    // ซิงก์หมุดล่าสุดเมื่อผู้ใช้กดย้อนกลับ (bfcache) จาก manual.html
     window.addEventListener('pageshow', (e) => {
       if (e.persisted) {
-        restoreSavedPin();
-      }
-    });
-
-    window.addEventListener('storage', (e) => {
-      if (e.key === STORAGE_PIN_KEY && e.newValue) {
         restoreSavedPin();
       }
     });
