@@ -788,6 +788,13 @@
       }
     });
 
+    // ซิงก์หมุดข้ามแท็บอัตโนมัติเมื่อ manual.html อัปเดต localStorage
+    window.addEventListener('storage', (e) => {
+      if (e.key === STORAGE_PIN_KEY && e.newValue) {
+        restoreSavedPin();
+      }
+    });
+
     function loadRadarImage(proxyIndex, loadToken) {
       if (loadToken !== currentLoadToken) return;
 

@@ -563,8 +563,6 @@
 // STATE & CROSS-PAGE PIN SYNC
 // ============================================================
 const STORAGE_PIN_KEY = 'rainRadar_savedPin_v1';
-
-// ค่าปรับเทียบพิกัดสถานีหนองแขม (ตรงกับ index.html สำหรับซิงก์หมุดข้ามหน้า)
 const BASE_WIDTH = 960;
 const BASE_HEIGHT = 800;
 const RADAR_STATION = { lat: 13.7056, lon: 100.3547 };
@@ -598,23 +596,35 @@ const RADAR_SOURCES = [
 const RADAR_TIME_SPAN = 50; // minutes across all frames
 let currentSourceIndex = 0;
 
-function getCalibration(imgWidth = state.canvasW || BASE_WIDTH, imgHeight = state.canvasH || BASE_HEIGHT) {
-  const w = (Number.isFinite(imgWidth) && imgWidth > 0) ? imgWidth : BASE_WIDTH;
-  const h = (Number.isFinite(imgHeight) && imgHeight > 0) ? imgHeight : BASE_HEIGHT;
-  const scaleX = w / BASE_WIDTH;
-  const scaleY = h / BASE_HEIGHT;
+function getCalibration() {
+  const imgW = state.canvasW || BASE_WIDTH;
+  const imgH = state.canvasH || BASE_HEIGHT;
+  const scaleX = imgW / BASE_WIDTH;
+  const scaleY = imgH / BASE_HEIGHT;
   return {
-    imgWidth: w,
-    imgHeight: h,
+    imgW,
+    imgH,
     centerX: BASE_CENTER_PX.x * scaleX,
     centerY: BASE_CENTER_PX.y * scaleY,
     kmPerPxX: BASE_KM_PER_PX / scaleX,
-    kmPerPxY: BASE_KM_PER_PX / scaleY
+    kmPerPxY: BASE_KM_PER_PX / scaleY,
   };
 }
 
-function pixelToLatLon(x, y, imgWidth, imgHeight) {
-  const cal = getCalibration(imgWidth, imgHeight);
+function latLonToPixel(lat, lon) {
+  const cal = getCalibration();
+  const dLatKm = (lat - RADAR_STATION.lat) * 111.32;
+  const avgLatRad = ((lat + RADAR_STATION.lat) / 2) * (Math.PI / 180);
+  const dLonKm = (lon - RADAR_STATION.lon) * 111.32 * Math.cos(avgLatRad);
+
+  return {
+    x: cal.centerX + (dLonKm / cal.kmPerPxX),
+    y: cal.centerY - (dLatKm / cal.kmPerPxY),
+  };
+}
+
+function pixelToLatLon(x, y) {
+  const cal = getCalibration();
   const dxPx = x - cal.centerX;
   const dyPx = cal.centerY - y;
 
@@ -628,10 +638,10 @@ function pixelToLatLon(x, y, imgWidth, imgHeight) {
   return { lat, lon };
 }
 
-function isWithinRadarRange(pos, imgWidth, imgHeight) {
+function isWithinRadarRange(pos) {
   if (!pos || !Number.isFinite(pos.x) || !Number.isFinite(pos.y)) return false;
-  const cal = getCalibration(imgWidth, imgHeight);
-  if (pos.x < 0 || pos.x > cal.imgWidth || pos.y < 0 || pos.y > cal.imgHeight) return false;
+  const cal = getCalibration();
+  if (pos.x < 0 || pos.x > cal.imgW || pos.y < 0 || pos.y > cal.imgH) return false;
   const distKm = Math.hypot(
     (pos.x - cal.centerX) * cal.kmPerPxX,
     (pos.y - cal.centerY) * cal.kmPerPxY
@@ -639,30 +649,20 @@ function isWithinRadarRange(pos, imgWidth, imgHeight) {
   return distKm <= RADAR_MAX_KM;
 }
 
-function syncUrlPinParams(pos) {
-  try {
-    const url = new URL(window.location.href);
-    url.searchParams.set('x', String(Math.round(pos.x)));
-    url.searchParams.set('y', String(Math.round(pos.y)));
-    window.history.replaceState(null, '', url.toString());
-  } catch (e) {}
-}
+function savePinToStorage(pos) {
+  if (!pos || !Number.isFinite(pos.x) || !Number.isFinite(pos.y)) return '';
 
-function saveUserPin(pos) {
-  if (!pos || !Number.isFinite(pos.x) || !Number.isFinite(pos.y)) {
-    return { saved: false, reason: 'invalid' };
-  }
-  // บันทึกกลับไปหน้าแรกเฉพาะเมื่อใช้ภาพสถานีหนองแขมจริง (ไม่ทับพิกัดหากเป็นสถานีสำรองหรือไฟล์อัปโหลด)
+  // ซิงก์กลับหน้าแรกเฉพาะเมื่อใช้ภาพสดสถานีหนองแขมเท่านั้น เพื่อป้องกันพิกัดเพี้ยน
   if (currentSourceIndex !== 0 || state.isLocalFile) {
-    return { saved: false, reason: 'non_primary_source' };
-  }
-  if (!isWithinRadarRange(pos, state.canvasW, state.canvasH)) {
-    return { saved: false, reason: 'out_of_range' };
+    return 'ไม่ซิงก์กลับหน้าแรก (ไม่ใช่ภาพสดสถานีหนองแขม)';
   }
 
-  const imgWidth = state.canvasW || BASE_WIDTH;
-  const imgHeight = state.canvasH || BASE_HEIGHT;
-  const latLon = pixelToLatLon(pos.x, pos.y, imgWidth, imgHeight);
+  if (!isWithinRadarRange(pos)) {
+    return 'ไม่ซิงก์กลับหน้าแรก (เกินรัศมี 120 กม.)';
+  }
+
+  const latLon = pixelToLatLon(pos.x, pos.y);
+  const cal = getCalibration();
 
   try {
     localStorage.setItem(STORAGE_PIN_KEY, JSON.stringify({
@@ -670,17 +670,19 @@ function saveUserPin(pos) {
       y: pos.y,
       lat: latLon.lat,
       lon: latLon.lon,
-      imgWidth,
-      imgHeight,
+      imgWidth: cal.imgW,
+      imgHeight: cal.imgH,
       source: 'manual',
-      savedAt: Date.now()
+      savedAt: Date.now(),
     }));
+    // ล้าง query ?x=&y= เดิม เพื่อไม่ให้ปุ่มประเมินใหม่ดึงค่าเก่าจาก URL กลับมาทับหมุดล่าสุด
+    if (window.location.search) {
+      window.history.replaceState(null, '', window.location.pathname);
+    }
+    return `ซิงก์ไปหน้าแรกแล้ว (Lat ${latLon.lat.toFixed(4)}, Lon ${latLon.lon.toFixed(4)})`;
   } catch (e) {
-    return { saved: false, reason: 'storage_error' };
+    return 'ไม่สามารถบันทึกหมุดลงเครื่องได้';
   }
-
-  syncUrlPinParams(pos);
-  return { saved: true, latLon };
 }
 
 function readIncomingPin() {
@@ -701,14 +703,30 @@ function readIncomingPin() {
     const savedRaw = localStorage.getItem(STORAGE_PIN_KEY);
     if (savedRaw) {
       const saved = JSON.parse(savedRaw);
-      if (saved && Number.isFinite(saved.x) && Number.isFinite(saved.y) && saved.x >= 0 && saved.y >= 0) {
-        return {
-          x: saved.x,
-          y: saved.y,
-          imgWidth: Number.isFinite(saved.imgWidth) && saved.imgWidth > 0 ? saved.imgWidth : null,
-          imgHeight: Number.isFinite(saved.imgHeight) && saved.imgHeight > 0 ? saved.imgHeight : null,
-          source: 'storage'
-        };
+      if (saved && typeof saved === 'object') {
+        if (Number.isFinite(saved.lat) && Number.isFinite(saved.lon)) {
+          const pos = latLonToPixel(saved.lat, saved.lon);
+          if (pos.x >= 0 && pos.y >= 0) {
+            return {
+              x: pos.x,
+              y: pos.y,
+              lat: saved.lat,
+              lon: saved.lon,
+              imgWidth: saved.imgWidth,
+              imgHeight: saved.imgHeight,
+              source: 'storage',
+            };
+          }
+        }
+        if (Number.isFinite(saved.x) && Number.isFinite(saved.y) && saved.x >= 0 && saved.y >= 0) {
+          return {
+            x: saved.x,
+            y: saved.y,
+            imgWidth: saved.imgWidth,
+            imgHeight: saved.imgHeight,
+            source: 'storage',
+          };
+        }
       }
     }
   } catch (e) {}
@@ -727,21 +745,27 @@ function applyIncomingPinIfAvailable(imgWidth, imgHeight) {
     return false;
   }
 
-  const sx = (incoming.source === 'storage' && incoming.imgWidth) ? (imgWidth / incoming.imgWidth) : 1;
-  const sy = (incoming.source === 'storage' && incoming.imgHeight) ? (imgHeight / incoming.imgHeight) : 1;
-  const x = incoming.x * sx;
-  const y = incoming.y * sy;
+  let px = incoming.x;
+  let py = incoming.y;
+  if (Number.isFinite(incoming.lat) && Number.isFinite(incoming.lon)) {
+    const p = latLonToPixel(incoming.lat, incoming.lon);
+    px = p.x;
+    py = p.y;
+  } else if (Number.isFinite(incoming.imgWidth) && incoming.imgWidth > 0 && Number.isFinite(incoming.imgHeight) && incoming.imgHeight > 0) {
+    px = incoming.x * (imgWidth / incoming.imgWidth);
+    py = incoming.y * (imgHeight / incoming.imgHeight);
+  }
 
-  if (x > imgWidth || y > imgHeight) return false;
+  if (px < 0 || py < 0 || px > imgWidth || py > imgHeight) return false;
 
-  state.userPt = { x, y };
-  document.getElementById('calX').value = Math.round(x);
-  document.getElementById('calY').value = Math.round(y);
+  state.userPt = { x: px, y: py };
+  document.getElementById('calX').value = Math.round(px);
+  document.getElementById('calY').value = Math.round(py);
   document.getElementById('confirmUserBtn').classList.remove('hidden');
 
   const sourceLabel = incoming.source === 'url' ? 'จากหน้าเรดาร์หลัก' : 'ที่บันทึกไว้';
   document.getElementById('canvasHint').textContent =
-    `📍 รับพิกัด${sourceLabel}แล้ว (X=${Math.round(x)}, Y=${Math.round(y)}) — แตะบนภาพเพื่อเปลี่ยนจุดได้`;
+    `📍 รับพิกัด${sourceLabel}แล้ว (X=${Math.round(px)}, Y=${Math.round(py)}) — แตะบนภาพเพื่อเปลี่ยนจุดได้`;
   document.getElementById('stepInstruction').innerHTML =
     `👆 <strong>ขั้นตอน 2:</strong> ดึงพิกัด${sourceLabel}เรียบร้อยแล้ว กด <strong>"ยืนยันตำแหน่ง"</strong> เพื่อไปขั้นถัดไป หรือแตะบนภาพเพื่อย้ายจุด`;
 
@@ -931,21 +955,12 @@ function initCanvas(img) {
       state.userPt = pos;
       document.getElementById('calX').value = Math.round(pos.x);
       document.getElementById('calY').value = Math.round(pos.y);
-      const saveResult = saveUserPin(pos);
+      const syncMsg = savePinToStorage(pos);
       drawCanvas();
       document.getElementById('confirmUserBtn').classList.remove('hidden');
-      if (saveResult.saved) {
-        document.getElementById('canvasHint').textContent =
-          `📍 บันทึกพิกัดร่วมกับหน้าหลักแล้ว (Lat ${saveResult.latLon.lat.toFixed(4)}, Lon ${saveResult.latLon.lon.toFixed(4)}) — แตะใหม่เพื่อเปลี่ยนตำแหน่ง`;
-      } else if (saveResult.reason === 'out_of_range') {
-        document.getElementById('canvasHint').textContent =
-          'ใช้พิกัดนี้เฉพาะหน้าคำนวณ (อยู่นอกรัศมี 120 กม. ของหนองแขม) — แตะใหม่เพื่อเปลี่ยนตำแหน่ง';
-      } else if (saveResult.reason === 'non_primary_source') {
-        document.getElementById('canvasHint').textContent =
-          'ใช้พิกัดนี้เฉพาะหน้าคำนวณ (ไม่ได้ใช้ภาพสถานีหนองแขมหลัก) — แตะใหม่เพื่อเปลี่ยนตำแหน่ง';
-      } else {
-        document.getElementById('canvasHint').textContent = 'แตะใหม่เพื่อเปลี่ยนตำแหน่ง';
-      }
+      document.getElementById('canvasHint').textContent = syncMsg
+        ? `แตะใหม่เพื่อเปลี่ยนตำแหน่ง • ${syncMsg}`
+        : 'แตะใหม่เพื่อเปลี่ยนตำแหน่ง';
     } else if (state.step === 3) {
       state.arrowStart = pos;
       state.arrowEnd = null;
@@ -1164,24 +1179,15 @@ function applyManualCalibration() {
   }
   
   state.userPt = { x, y };
-  const saveResult = saveUserPin(state.userPt);
+  const syncMsg = savePinToStorage(state.userPt);
   drawCanvas();
   
   // Enable confirm button if we are in step 2
   if (state.step === 2) {
     document.getElementById('confirmUserBtn').classList.remove('hidden');
-    if (saveResult.saved) {
-      document.getElementById('canvasHint').textContent =
-        `📍 บันทึกพิกัดร่วมกับหน้าหลักแล้ว (Lat ${saveResult.latLon.lat.toFixed(4)}, Lon ${saveResult.latLon.lon.toFixed(4)}) — แตะบนภาพเพื่อเปลี่ยนตำแหน่ง`;
-    } else if (saveResult.reason === 'out_of_range') {
-      document.getElementById('canvasHint').textContent =
-        'พิกัดเปลี่ยนแล้ว (ใช้เฉพาะหน้าคำนวณ เนื่องจากอยู่นอกรัศมี 120 กม.)';
-    } else if (saveResult.reason === 'non_primary_source') {
-      document.getElementById('canvasHint').textContent =
-        'พิกัดเปลี่ยนแล้ว (ใช้เฉพาะหน้าคำนวณ เนื่องจากไม่ได้ใช้ภาพสถานีหนองแขมหลัก)';
-    } else {
-      document.getElementById('canvasHint').textContent = 'พิกัดเปลี่ยนแล้ว (แตะบนภาพเพื่อเปลี่ยนตำแหน่ง)';
-    }
+    document.getElementById('canvasHint').textContent = syncMsg
+      ? `พิกัดเปลี่ยนแล้ว • ${syncMsg} (แตะบนภาพเพื่อเปลี่ยนตำแหน่ง)`
+      : 'พิกัดเปลี่ยนแล้ว (แตะบนภาพเพื่อเปลี่ยนตำแหน่ง)';
   }
 }
 
