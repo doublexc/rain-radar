@@ -563,6 +563,12 @@
 // STATE & CROSS-PAGE PIN SYNC
 // ============================================================
 const STORAGE_PIN_KEY = 'rainRadar_savedPin_v1';
+const BASE_WIDTH = 960;
+const BASE_HEIGHT = 800;
+const RADAR_STATION = { lat: 13.7056, lon: 100.3547 };
+const BASE_CENTER_PX = { x: 483, y: 414 };
+const BASE_KM_PER_PX = 0.30;
+const RADAR_MAX_KM = 120;
 
 let state = {
   step: 1,
@@ -590,6 +596,94 @@ const RADAR_SOURCES = [
 const RADAR_TIME_SPAN = 50; // minutes across all frames
 let currentSourceIndex = 0;
 
+function getCalibration() {
+  const imgW = state.canvasW || BASE_WIDTH;
+  const imgH = state.canvasH || BASE_HEIGHT;
+  const scaleX = imgW / BASE_WIDTH;
+  const scaleY = imgH / BASE_HEIGHT;
+  return {
+    imgW,
+    imgH,
+    centerX: BASE_CENTER_PX.x * scaleX,
+    centerY: BASE_CENTER_PX.y * scaleY,
+    kmPerPxX: BASE_KM_PER_PX / scaleX,
+    kmPerPxY: BASE_KM_PER_PX / scaleY,
+  };
+}
+
+function latLonToPixel(lat, lon) {
+  const cal = getCalibration();
+  const dLatKm = (lat - RADAR_STATION.lat) * 111.32;
+  const avgLatRad = ((lat + RADAR_STATION.lat) / 2) * (Math.PI / 180);
+  const dLonKm = (lon - RADAR_STATION.lon) * 111.32 * Math.cos(avgLatRad);
+
+  return {
+    x: cal.centerX + (dLonKm / cal.kmPerPxX),
+    y: cal.centerY - (dLatKm / cal.kmPerPxY),
+  };
+}
+
+function pixelToLatLon(x, y) {
+  const cal = getCalibration();
+  const dxPx = x - cal.centerX;
+  const dyPx = cal.centerY - y;
+
+  const dLonKm = dxPx * cal.kmPerPxX;
+  const dLatKm = dyPx * cal.kmPerPxY;
+
+  const lat = RADAR_STATION.lat + (dLatKm / 111.32);
+  const avgLatRad = ((lat + RADAR_STATION.lat) / 2) * (Math.PI / 180);
+  const lon = RADAR_STATION.lon + (dLonKm / (111.32 * Math.cos(avgLatRad)));
+
+  return { lat, lon };
+}
+
+function isWithinRadarRange(pos) {
+  if (!pos || !Number.isFinite(pos.x) || !Number.isFinite(pos.y)) return false;
+  const cal = getCalibration();
+  if (pos.x < 0 || pos.x > cal.imgW || pos.y < 0 || pos.y > cal.imgH) return false;
+  const distKm = Math.hypot(
+    (pos.x - cal.centerX) * cal.kmPerPxX,
+    (pos.y - cal.centerY) * cal.kmPerPxY
+  );
+  return distKm <= RADAR_MAX_KM;
+}
+
+function savePinToStorage(pos) {
+  if (!pos || !Number.isFinite(pos.x) || !Number.isFinite(pos.y)) return '';
+
+  // ซิงก์กลับหน้าแรกเฉพาะเมื่อใช้ภาพสดสถานีหนองแขมเท่านั้น เพื่อป้องกันพิกัดเพี้ยน
+  if (currentSourceIndex !== 0 || state.isLocalFile) {
+    return 'ไม่ซิงก์กลับหน้าแรก (ไม่ใช่ภาพสดสถานีหนองแขม)';
+  }
+
+  if (!isWithinRadarRange(pos)) {
+    return 'ไม่ซิงก์กลับหน้าแรก (เกินรัศมี 120 กม.)';
+  }
+
+  const latLon = pixelToLatLon(pos.x, pos.y);
+  const cal = getCalibration();
+
+  try {
+    localStorage.setItem(STORAGE_PIN_KEY, JSON.stringify({
+      x: pos.x,
+      y: pos.y,
+      lat: latLon.lat,
+      lon: latLon.lon,
+      imgWidth: cal.imgW,
+      imgHeight: cal.imgH,
+      savedAt: Date.now(),
+    }));
+    // ล้าง query ?x=&y= เดิม เพื่อไม่ให้ปุ่มประเมินใหม่ดึงค่าเก่าจาก URL กลับมาทับหมุดล่าสุด
+    if (window.location.search) {
+      window.history.replaceState(null, '', window.location.pathname);
+    }
+    return `ซิงก์ไปหน้าแรกแล้ว (Lat ${latLon.lat.toFixed(4)}, Lon ${latLon.lon.toFixed(4)})`;
+  } catch (e) {
+    return 'ไม่สามารถบันทึกหมุดลงเครื่องได้';
+  }
+}
+
 function readIncomingPin() {
   try {
     const params = new URLSearchParams(window.location.search);
@@ -608,8 +702,30 @@ function readIncomingPin() {
     const savedRaw = localStorage.getItem(STORAGE_PIN_KEY);
     if (savedRaw) {
       const saved = JSON.parse(savedRaw);
-      if (saved && Number.isFinite(saved.x) && Number.isFinite(saved.y) && saved.x >= 0 && saved.y >= 0) {
-        return { x: saved.x, y: saved.y, source: 'storage' };
+      if (saved && typeof saved === 'object') {
+        if (Number.isFinite(saved.lat) && Number.isFinite(saved.lon)) {
+          const pos = latLonToPixel(saved.lat, saved.lon);
+          if (pos.x >= 0 && pos.y >= 0) {
+            return {
+              x: pos.x,
+              y: pos.y,
+              lat: saved.lat,
+              lon: saved.lon,
+              imgWidth: saved.imgWidth,
+              imgHeight: saved.imgHeight,
+              source: 'storage',
+            };
+          }
+        }
+        if (Number.isFinite(saved.x) && Number.isFinite(saved.y) && saved.x >= 0 && saved.y >= 0) {
+          return {
+            x: saved.x,
+            y: saved.y,
+            imgWidth: saved.imgWidth,
+            imgHeight: saved.imgHeight,
+            source: 'storage',
+          };
+        }
       }
     }
   } catch (e) {}
@@ -628,16 +744,27 @@ function applyIncomingPinIfAvailable(imgWidth, imgHeight) {
     return false;
   }
 
-  if (incoming.x > imgWidth || incoming.y > imgHeight) return false;
+  let px = incoming.x;
+  let py = incoming.y;
+  if (Number.isFinite(incoming.lat) && Number.isFinite(incoming.lon)) {
+    const p = latLonToPixel(incoming.lat, incoming.lon);
+    px = p.x;
+    py = p.y;
+  } else if (Number.isFinite(incoming.imgWidth) && incoming.imgWidth > 0 && Number.isFinite(incoming.imgHeight) && incoming.imgHeight > 0) {
+    px = incoming.x * (imgWidth / incoming.imgWidth);
+    py = incoming.y * (imgHeight / incoming.imgHeight);
+  }
 
-  state.userPt = { x: incoming.x, y: incoming.y };
-  document.getElementById('calX').value = Math.round(incoming.x);
-  document.getElementById('calY').value = Math.round(incoming.y);
+  if (px < 0 || py < 0 || px > imgWidth || py > imgHeight) return false;
+
+  state.userPt = { x: px, y: py };
+  document.getElementById('calX').value = Math.round(px);
+  document.getElementById('calY').value = Math.round(py);
   document.getElementById('confirmUserBtn').classList.remove('hidden');
 
   const sourceLabel = incoming.source === 'url' ? 'จากหน้าเรดาร์หลัก' : 'ที่บันทึกไว้';
   document.getElementById('canvasHint').textContent =
-    `📍 รับพิกัด${sourceLabel}แล้ว (X=${Math.round(incoming.x)}, Y=${Math.round(incoming.y)}) — แตะบนภาพเพื่อเปลี่ยนจุดได้`;
+    `📍 รับพิกัด${sourceLabel}แล้ว (X=${Math.round(px)}, Y=${Math.round(py)}) — แตะบนภาพเพื่อเปลี่ยนจุดได้`;
   document.getElementById('stepInstruction').innerHTML =
     `👆 <strong>ขั้นตอน 2:</strong> ดึงพิกัด${sourceLabel}เรียบร้อยแล้ว กด <strong>"ยืนยันตำแหน่ง"</strong> เพื่อไปขั้นถัดไป หรือแตะบนภาพเพื่อย้ายจุด`;
 
@@ -827,9 +954,12 @@ function initCanvas(img) {
       state.userPt = pos;
       document.getElementById('calX').value = Math.round(pos.x);
       document.getElementById('calY').value = Math.round(pos.y);
+      const syncMsg = savePinToStorage(pos);
       drawCanvas();
       document.getElementById('confirmUserBtn').classList.remove('hidden');
-      document.getElementById('canvasHint').textContent = 'แตะใหม่เพื่อเปลี่ยนตำแหน่ง';
+      document.getElementById('canvasHint').textContent = syncMsg
+        ? `แตะใหม่เพื่อเปลี่ยนตำแหน่ง • ${syncMsg}`
+        : 'แตะใหม่เพื่อเปลี่ยนตำแหน่ง';
     } else if (state.step === 3) {
       state.arrowStart = pos;
       state.arrowEnd = null;
@@ -1048,12 +1178,15 @@ function applyManualCalibration() {
   }
   
   state.userPt = { x, y };
+  const syncMsg = savePinToStorage(state.userPt);
   drawCanvas();
   
   // Enable confirm button if we are in step 2
   if (state.step === 2) {
     document.getElementById('confirmUserBtn').classList.remove('hidden');
-    document.getElementById('canvasHint').textContent = 'พิกัดเปลี่ยนแล้ว (แตะบนภาพเพื่อเปลี่ยนตำแหน่ง)';
+    document.getElementById('canvasHint').textContent = syncMsg
+      ? `พิกัดเปลี่ยนแล้ว • ${syncMsg} (แตะบนภาพเพื่อเปลี่ยนตำแหน่ง)`
+      : 'พิกัดเปลี่ยนแล้ว (แตะบนภาพเพื่อเปลี่ยนตำแหน่ง)';
   }
 }
 
